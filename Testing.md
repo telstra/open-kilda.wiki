@@ -6,10 +6,9 @@ Here is a simple summary of the acceptance tests in Kilda
 |------|-----------|---------|---------|------------|
 | Network Discovery | | | | |
 | Flow CRUD | | | | |
-| Health Checks | | | | |
+| Health Checks - Network | | | | |
+| Health Checks - Flows | | | | |
 | Flow Auto Healing | | | | |
 | Performance - Storm | | | | |
 | Performance - Discovery | | | | |
-
-
 
