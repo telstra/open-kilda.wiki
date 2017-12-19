@@ -4,7 +4,7 @@ Here is a simple summary of the acceptance tests in Kilda
 
 | Area | Simulated | Virtual | Staging | Production |
 |------|-----------|---------|---------|------------|
-| Network Discovery | ❏ | ❏ | ❏ | ❏ |
+| Network Discovery | ❏✔︎ | ❏ | ❏ | ❏ |
 | Flow CRUD | ❏ | ❏ | ❏ | ? |
 | Health Checks - Network | ❏ | ❏ | ❏ | ❏ |
 | Health Checks - Flows | ❏ | ❏ | ❏ | ❏ |
