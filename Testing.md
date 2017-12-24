@@ -19,10 +19,10 @@ _Virtual_ setup exercises most of the areas through acceptance scenarios defined
 
 | Area                    | Tests     |
 |-------------------------|-----------|
-| Network Discovery       |           |
-| Flow CRUD               |           |
-| Health Checks - Network |           | 
-| Health Checks - Flows   |           |
-| Flow Auto Healing       |           |
-| Performance - Storm     |           |
-| Cache - Discovery       |           |
+| Network Discovery       | [FlowPath]() |
+| Flow CRUD               | [FlowCrudBasicRun]() |
+| Health Checks - Network | [TopologyEventsBasic](), [FlowFFR]() | 
+| Health Checks - Flows   | [FlowFFR]() |
+| Flow Auto Healing       | [FlowFFR]() |
+| Performance - Storm     | ---  |
+| Cache - Discovery       | [FlowPath]() |
