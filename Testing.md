@@ -6,11 +6,11 @@ Here is a simple summary of the acceptance tests in Kilda
 |------|-----------|---------|---------|------------|
 | Network Discovery | ✔︎ | ✔︎ | ❏ | ❏ |
 | Flow CRUD | ✔︎ | ✔︎ | ❏ | ? |
-| Health Checks - Network | ? | ✔︎ | ❏ | ❏ |
-| Health Checks - Flows | ? | ✔︎ | ❏ | ❏ |
-| Flow Auto Healing | ? | ✔︎ | ❏ | ~ |
+| Health Checks - Network | ✔︎ | ✔︎ | ❏ | ❏ |
+| Health Checks - Flows | ✔︎ | ✔︎ | ❏ | ❏ |
+| Flow Auto Healing | ✔︎ | ✔︎ | ❏ | ~ |
 | Performance - Storm | *X* | *X* | ? | ❏ |
-| Cache - Discovery | *X* | ✔︎ | ❏ | ❏ |
+| Cache - Discovery | *X*/✔︎ | ✔︎ | ❏ | ❏ |
 
 The tests in Production should be non-destructive tests - ie mostly based on gets/reads/analysis, not on creating/updating/deleting.
 
