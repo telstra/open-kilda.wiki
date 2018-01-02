@@ -4,6 +4,7 @@ Simulator is a separate storm topology that performs the role of the speaker (fl
 * _add/modify switch/port/isl_
 * _clear up current topology_
 * _working with flows (?)_
+
 All communication is done by kafka messaging with pre-defined message format ([more details](https://github.com/telstra/open-kilda/wiki/_new#message-structure)).
 
 ## Design solutions.
