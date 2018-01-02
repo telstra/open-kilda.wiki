@@ -14,6 +14,7 @@ Simulator listens two kafka topics:
 This topic contains all messages for floodlight and simulator processes them to execute his own functions. 
 * _kafka.topic.simulator_ -
 To that topic should be send all commands for simulator (i.e. create topology)
+
 All simulator responses and commands is send to `kafka.topic.topo.disco` and those messages will be processed like them was created by floodlight speaker.
 
 ## Message structure
