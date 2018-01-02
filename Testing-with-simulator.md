@@ -2,6 +2,7 @@
 Simulator is a separate storm topology that performs the role of the speaker (floodlight) and has the following functionality:
 * _create topology_
 * _add/modify switch/port/isl_
+* _isl discovery simulation_
 * _clear up current topology_
 * _working with flows (?)_
 
@@ -13,6 +14,7 @@ Simulator listens two kafka topics:
 This topic contains all messages for floodlight and simulator processes them to execute his own functions. 
 * _kafka.topic.simulator_ -
 To that topic should be send all commands for simulator (i.e. create topology)
+All simulator responses and commands is send to `kafka.topic.topo.disco` and those messages will be processed like them was created by floodlight speaker.
 
 ## Message structure
 All types of expected messages are listed in `org.openkilda.messaging.simulator` package. Commands and models are located in the relevant subdirectories.
