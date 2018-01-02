@@ -15,4 +15,7 @@ To that topic should be send all commands for simulator (i.e. create topology)
 ## Message structure
 All types of expected messages are listed in `org.openkilda.messaging.simulator` package. Commands and models are located in the relevant subdirectories.
 
-## Creation of atdd with simulator
+## Creation of atdd test with simulator
+Tests that use simulator as a speaker should be tagged with "@sim". 
+There are some utils and common glues existed in `services/src/atdd/src/test/java/org/openkilda/simulator/` that make writing tests easier.
+Cucumber scenarios are available here `services/src/atdd/src/test/resources/features/mvp.1/simulator/`
