@@ -15,7 +15,7 @@ This topic contains all messages for floodlight and simulator processes them to 
 * _kafka.topic.simulator_ -
 To that topic should be send all commands for simulator (i.e. create topology)
 
-All simulator responses and commands is send to `kafka.topic.topo.disco` and those messages will be processed like them was created by floodlight speaker.
+All simulator responses and commands is send to `kafka.topic.topo.disco` and those messages will be processed like they was created by floodlight speaker.
 
 ## Message structure
 All types of expected messages are listed in `org.openkilda.messaging.simulator` package. Commands and models are located in the relevant subdirectories.
