@@ -123,6 +123,54 @@ X-XSS-Protection: 1; mode=block
 }
 ```
 1. Create new flow from NB - FAILED
+```
+http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow-2.json
+HTTP/1.1 200
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Content-Type: application/json;charset=UTF-8
+Date: Thu, 11 Jan 2018 16:38:43 GMT
+Expires: 0
+Pragma: no-cache
+Transfer-Encoding: chunked
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+
+{
+    "description": "flow-02",
+    "destination": {
+        "port-id": 1,
+        "switch-id": "de:ad:be:ef:00:00:00:02",
+        "vlan-id": 101
+    },
+    "flowid": "flow-02",
+    "last-updated": "2018-01-11T16:38:43.783Z",
+    "maximum-bandwidth": 10000,
+    "source": {
+        "port-id": 1,
+        "switch-id": "de:ad:be:ef:00:00:00:01",
+        "vlan-id": 101
+    }
+}
+$ http --auth kilda:kilda $NB_IP:8080/api/v1/flows/status/flow-02
+HTTP/1.1 200
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Content-Type: application/json;charset=UTF-8
+Date: Thu, 11 Jan 2018 16:39:59 GMT
+Expires: 0
+Pragma: no-cache
+Transfer-Encoding: chunked
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+
+{
+    "flowid": "flow-02",
+    "status": "ALLOCATED"
+}
+
+```
+
 1. Get all flows - FAILED
 1. Load topology 
 1. Dump cache state and verify
