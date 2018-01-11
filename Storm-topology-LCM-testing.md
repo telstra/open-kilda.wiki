@@ -96,9 +96,10 @@ $ ./probe dump-state "cache/cache"
 1. Kill cache topology
 `storm kill cache`
 1. Wait 30 sec timeout
+`sleep 30`
 1. Health check - FAILED
 ```
-http --auth kilda:kilda $NB_IP:8080/api/v1/health-check                                                                                                                                      master 
+$ http --auth kilda:kilda $NB_IP:8080/api/v1/health-check
 HTTP/1.1 504
 Cache-Control: no-cache, no-store, max-age=0, must-revalidate
 Content-Type: application/json;charset=UTF-8
@@ -124,7 +125,7 @@ X-XSS-Protection: 1; mode=block
 ```
 1. Create new flow from NB - FAILED
 ```
-http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow-2.json
+$ http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow-2.json
 HTTP/1.1 200
 Cache-Control: no-cache, no-store, max-age=0, must-revalidate
 Content-Type: application/json;charset=UTF-8
