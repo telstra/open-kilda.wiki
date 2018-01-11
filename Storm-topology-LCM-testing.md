@@ -94,6 +94,7 @@ $ ./probe dump-state "cache/cache"
 +---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
 ```
 1. Kill cache topology
+`storm kill cache`
 1. Wait 30 sec timeout
 1. Health check - FAILED
 1. Create new flow from NB - FAILED
