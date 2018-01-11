@@ -1,6 +1,6 @@
 The only way to update storm topology is to kill it and send a new one. From official documentation: Storm won't kill the topology immediately. Instead, it deactivates all the spouts so that they don't emit any more tuples, and then Storm waits Config.TOPOLOGY_MESSAGE_TIMEOUT_SECS(topology.message.timeout.secs) seconds before destroying all the workers. This gives the topology enough time to complete any tuples it was processing when it got killed.
 
-List of topologies: cache, flow, islstats, opentsdb, splitter, stats, wfm
+List of topologies: cache, flow, islstats, opentsdb, stats, wfm
 
 ***
 
