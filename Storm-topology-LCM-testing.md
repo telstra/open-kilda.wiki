@@ -97,6 +97,31 @@ $ ./probe dump-state "cache/cache"
 `storm kill cache`
 1. Wait 30 sec timeout
 1. Health check - FAILED
+```
+http --auth kilda:kilda $NB_IP:8080/api/v1/health-check                                                                                                                                      master 
+HTTP/1.1 504
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Content-Type: application/json;charset=UTF-8
+Date: Thu, 11 Jan 2018 16:36:40 GMT
+Expires: 0
+Pragma: no-cache
+Transfer-Encoding: chunked
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+
+{
+    "components": {
+        "cache-storm-topology": "non-operational",
+        "event-wfm-storm-topology": "operational",
+        "flow-storm-topology": "operational",
+        "statistics-storm-topology": "operational"
+    },
+    "description": "Northbound API service provides API for Kilda controller",
+    "name": "Northbound",
+    "version": "1.0-SNAPSHOT"
+}
+```
 1. Create new flow from NB - FAILED
 1. Get all flows - FAILED
 1. Load topology 
