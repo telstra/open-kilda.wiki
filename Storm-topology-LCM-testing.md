@@ -7,10 +7,92 @@ List of topologies: cache, flow, islstats, opentsdb, splitter, stats, wfm
 Pre-conditions for all topologies:
 1. Healthy controller
 1. Added topology and check it
+``` 
+$ cat simple-topology.json
+{
+ "controllers": [
+  {
+   "host": "kilda",
+   "name": "floodlight",
+   "port": 6653
+  }
+ ],
+ "links": [
+  {
+   "node1": "00000001",
+   "node2": "00000002"
+  }
+ ],
+ "switches": [
+  {
+   "dpid": "deadbeef00000001",
+   "name": "00000001"
+  },
+  {
+   "dpid": "deadbeef00000002",
+   "name": "00000002"
+  }
+ ]
+}
+$ http POST :38080/topology < simple-topology.json
+```
 1. Added flow and check it
-
+```
+$ docker inspect --format '{{ .NetworkSettings.Networks.openkilda_default.IPAddress }}' openkilda_northbound_1
+$ cat simple-flow.json
+{
+  "flowid": "flow-01",
+  "source": {
+    "switch-id": "de:ad:be:ef:00:00:00:01",
+    "port-id": 1,
+    "vlan-id": 100
+  },
+  "destination": {
+    "switch-id": "de:ad:be:ef:00:00:00:02",
+    "port-id": 1,
+    "vlan-id": 100
+  },
+  "maximum-bandwidth": 10000,
+  "description": "flow-01"
+}                          
+$ http --auth kilda:kilda PUT 172.20.0.12:8080/api/v1/flows < simple-flow.json
+$ http --auth kilda:kilda 172.20.0.12:8080/api/v1/flows/status/flow-01
+```
 ### Cache topology test scenario:
 1. Dump cache state
+```
+$ ./probe dump-state "cache/cache"
++----------+-----------+---------+
+| Topology | Component | Task ID |
++----------+-----------+---------+
+|  cache   |   cache   |    3    |
++----------+-----------+---------+
++----------
+|  Flows
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|       Property      |                             Forward                              |                             Reverse                              |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|        flowid       |                             flow-01                              |                             flow-01                              |
+|      bandwidth      |                              10000                               |                              10000                               |
+|        cookie       |                       4611686018427387905                        |                       2305843009213693953                        |
+|     description     |                             flow-01                              |                             flow-01                              |
+|     last_updated    |                     2018-01-11T07:05:28.276Z                     |                     2018-01-11T07:05:28.276Z                     |
+|      src_switch     |                     de:ad:be:ef:00:00:00:01                      |                     de:ad:be:ef:00:00:00:02                      |
+|      dst_switch     |                     de:ad:be:ef:00:00:00:02                      |                     de:ad:be:ef:00:00:00:01                      |
+|       src_port      |                                1                                 |                                1                                 |
+|       dst_port      |                                1                                 |                                1                                 |
+|       src_vlan      |                               100                                |                               100                                |
+|       dst_vlan      |                               100                                |                               100                                |
+|       meter_id      |                                1                                 |                                1                                 |
+|     transit_vlan    |                                2                                 |                                3                                 |
+| flowpath:latency_ns |                                1                                 |                                1                                 |
+|        state        |                                UP                                |                                UP                                |
+|                     |          switch_id          port_no   segment_latency   seq_id   |          switch_id          port_no   segment_latency   seq_id   |
+|         path        | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+|                     |   de:ad:be:ef:00:00:00:01      1             1            0      |   de:ad:be:ef:00:00:00:02      1             1            0      |
+|                     |   de:ad:be:ef:00:00:00:02      1            None          1      |   de:ad:be:ef:00:00:00:01      1            None          1      |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+```
 1. Kill cache topology
 1. Wait 30 sec timeout
 1. Health check - FAILED
