@@ -38,7 +38,7 @@ $ http POST :38080/topology < simple-topology.json
 ```
 1. Added flow and check it
 ```
-$ docker inspect --format '{{ .NetworkSettings.Networks.openkilda_default.IPAddress }}' openkilda_northbound_1
+$ NB_IP=$(docker inspect --format '{{ .NetworkSettings.Networks.openkilda_default.IPAddress }}' openkilda_northbound_1)
 $ cat simple-flow.json
 {
   "flowid": "flow-01",
@@ -55,8 +55,8 @@ $ cat simple-flow.json
   "maximum-bandwidth": 10000,
   "description": "flow-01"
 }                          
-$ http --auth kilda:kilda PUT 172.20.0.12:8080/api/v1/flows < simple-flow.json
-$ http --auth kilda:kilda 172.20.0.12:8080/api/v1/flows/status/flow-01
+$ http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow.json
+$ http --auth kilda:kilda $NB_IP:8080/api/v1/flows/status/flow-01
 ```
 ### Cache topology test scenario:
 1. Dump cache state
