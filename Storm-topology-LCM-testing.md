@@ -1,12 +1,35 @@
+Main goal: Stay operational between reboot events.
+
 The only way to update storm topology is to kill it and send a new one. From official documentation: Storm won't kill the topology immediately. Instead, it deactivates all the spouts so that they don't emit any more tuples, and then Storm waits Config.TOPOLOGY_MESSAGE_TIMEOUT_SECS(topology.message.timeout.secs) seconds before destroying all the workers. This gives the topology enough time to complete any tuples it was processing when it got killed.
 
 List of topologies: cache, flow, islstats, opentsdb, stats, wfm
 
 ***
+### Possible issues.
+* State data loss in Bolts (inheritors of BaseStatefulBolt) in case of topology restart
+* Offset loss for Topology Spouts, which causes execution of already processed Tuples.  
+```
+ From: org.openkilda.wfm.topology.AbstractTopology
+    protected org.apache.storm.kafka.KafkaSpout createKafkaSpout(String topic, String spoutId) {
+        String zkRoot = String.format("/%s/%s", getTopologyName(), topic);
+        ZkHosts hosts = new ZkHosts(config.getZookeeperHosts());
+        SpoutConfig cfg = new SpoutConfig(hosts, topic, zkRoot, spoutId);
+        cfg.startOffsetTime = OffsetRequest.EarliestTime();
+        cfg.scheme = new SchemeAsMultiScheme(new StringScheme());
+        cfg.bufferSizeBytes = 1024 * 1024 * 4;
+        cfg.fetchSizeBytes = 1024 * 1024 * 4;
+        return new org.apache.storm.kafka.KafkaSpout(cfg);
+    }    
+```
+* Issue: Bolts execute tuples before internal state were restored.
+* State restoration implemented for Cache bolt only. Other bolts have no such functionality implemented.
+
+
+***
 
 Pre-conditions for all topologies:
-1. Healthy controller
-1. Added topology and check it
+* Healthy controller
+* Added topology and check it
 ``` 
 $ cat simple-topology.json
 {
@@ -36,7 +59,7 @@ $ cat simple-topology.json
 }
 $ http POST :38080/topology < simple-topology.json
 ```
-1. Added flow and check it
+* Added flow and check it
 ```
 $ NB_IP=$(docker inspect --format '{{ .NetworkSettings.Networks.openkilda_default.IPAddress }}' openkilda_northbound_1)
 $ cat simple-flow.json
@@ -59,7 +82,7 @@ $ http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow.json
 $ http --auth kilda:kilda $NB_IP:8080/api/v1/flows/status/flow-01
 ```
 ### Cache topology test scenario:
-1. Dump cache state
+* Dump cache state
 ```
 $ ./probe dump-state "cache/cache"
 +----------+-----------+---------+
@@ -93,11 +116,11 @@ $ ./probe dump-state "cache/cache"
 |                     |   de:ad:be:ef:00:00:00:02      1            None          1      |   de:ad:be:ef:00:00:00:01      1            None          1      |
 +---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
 ```
-1. Kill cache topology
+* Kill cache topology
 `storm kill cache`
-1. Wait 30 sec timeout
+* Wait 30 sec timeout
 `sleep 30`
-1. Health check - FAILED
+* Health check - FAILED
 ```
 $ http --auth kilda:kilda $NB_IP:8080/api/v1/health-check
 HTTP/1.1 504
@@ -123,7 +146,7 @@ X-XSS-Protection: 1; mode=block
     "version": "1.0-SNAPSHOT"
 }
 ```
-1. Create new flow from NB - FAILED
+* Create new flow from NB - FAILED
 ```
 $ http --auth kilda:kilda PUT $NB_IP:8080/api/v1/flows < simple-flow-2.json
 HTTP/1.1 200
@@ -172,13 +195,89 @@ X-XSS-Protection: 1; mode=block
 
 ```
 
-1. Get all flows - FAILED
-1. Load topology 
+* Get all flows - OK
+* Load topology 
 ```
 $ cd services/wfm
-$ storm jar target/WorkflowManager-1.0-SNAPSHOT-jar-with-dependencies.jar \        org.openkilda.wfm.topology.cache.CacheTopology \
-        --name=cache src/main/resources/topology.properties
+$ storm jar target/WorkflowManager-1.0-SNAPSHOT-jar-with-dependencies.jar \
+org.openkilda.wfm.topology.cache.CacheTopology \
+--name=cache src/main/resources/topology.properties
 ```
+* Check flow: expected state ALLOCATED, current state UP
+```
+$ http --auth kilda:kilda $NB_IP:8080/api/v1/flows/status/flow-02
 
-1. Dump cache state and verify
-1. Verify create\delete\update flow
+HTTP/1.1 200
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Content-Type: application/json;charset=UTF-8
+Date: Fri, 12 Jan 2018 17:14:26 GMT
+Expires: 0
+Pragma: no-cache
+Transfer-Encoding: chunked
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+
+{
+    "flowid": "flow-02",
+    "status": "UP"
+}
+```
+* Dump cache state and verify. Two flow is UP.
+```
+$ ./probe dump-state "cache/cache"
++----------+-----------+---------+
+| Topology | Component | Task ID |
++----------+-----------+---------+
+|  cache   |   cache   |    3    |
++----------+-----------+---------+
++----------
+|  Flows
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|       Property      |                             Forward                              |                             Reverse                              |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|        flowid       |                             flow-01                              |                             flow-01                              |
+|      bandwidth      |                              10000                               |                              10000                               |
+|        cookie       |                       4611686018427387906                        |                       2305843009213693954                        |
+|     description     |                             flow-01                              |                             flow-01                              |
+|     last_updated    |                     2018-01-12T17:10:10.889Z                     |                     2018-01-12T17:10:10.889Z                     |
+|      src_switch     |                     de:ad:be:ef:00:00:00:01                      |                     de:ad:be:ef:00:00:00:02                      |
+|      dst_switch     |                     de:ad:be:ef:00:00:00:02                      |                     de:ad:be:ef:00:00:00:01                      |
+|       src_port      |                                1                                 |                                1                                 |
+|       dst_port      |                                1                                 |                                1                                 |
+|       src_vlan      |                               100                                |                               100                                |
+|       dst_vlan      |                               100                                |                               100                                |
+|       meter_id      |                                2                                 |                                2                                 |
+|     transit_vlan    |                                4                                 |                                5                                 |
+| flowpath:latency_ns |                                1                                 |                                1                                 |
+|        state        |                                UP                                |                                UP                                |
+|                     |          switch_id          port_no   segment_latency   seq_id   |          switch_id          port_no   segment_latency   seq_id   |
+|         path        | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+|                     |   de:ad:be:ef:00:00:00:01      1             1            0      |   de:ad:be:ef:00:00:00:02      1             1            0      |
+|                     |   de:ad:be:ef:00:00:00:02      1            None          1      |   de:ad:be:ef:00:00:00:01      1            None          1      |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|       Property      |                             Forward                              |                             Reverse                              |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+|        flowid       |                             flow-02                              |                             flow-02                              |
+|      bandwidth      |                              10000                               |                              10000                               |
+|        cookie       |                       4611686018427387907                        |                       2305843009213693955                        |
+|     description     |                             flow-02                              |                             flow-02                              |
+|     last_updated    |                     2018-01-12T17:10:10.844Z                     |                     2018-01-12T17:10:10.844Z                     |
+|      src_switch     |                     de:ad:be:ef:00:00:00:01                      |                     de:ad:be:ef:00:00:00:02                      |
+|      dst_switch     |                     de:ad:be:ef:00:00:00:02                      |                     de:ad:be:ef:00:00:00:01                      |
+|       src_port      |                                1                                 |                                1                                 |
+|       dst_port      |                                1                                 |                                1                                 |
+|       src_vlan      |                               101                                |                               101                                |
+|       dst_vlan      |                               101                                |                               101                                |
+|       meter_id      |                                3                                 |                                3                                 |
+|     transit_vlan    |                                6                                 |                                7                                 |
+| flowpath:latency_ns |                                1                                 |                                1                                 |
+|        state        |                                UP                                |                                UP                                |
+|                     |          switch_id          port_no   segment_latency   seq_id   |          switch_id          port_no   segment_latency   seq_id   |
+|         path        | ---------------------------------------------------------------- | ---------------------------------------------------------------- |
+|                     |   de:ad:be:ef:00:00:00:01      1             1            0      |   de:ad:be:ef:00:00:00:02      1             1            0      |
+|                     |   de:ad:be:ef:00:00:00:02      1            None          1      |   de:ad:be:ef:00:00:00:01      1            None          1      |
++---------------------+------------------------------------------------------------------+------------------------------------------------------------------+
+```
+* Verify create\delete flow - OK
