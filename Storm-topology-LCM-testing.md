@@ -174,5 +174,11 @@ X-XSS-Protection: 1; mode=block
 
 1. Get all flows - FAILED
 1. Load topology 
+```
+$ cd services/wfm
+$ storm jar target/WorkflowManager-1.0-SNAPSHOT-jar-with-dependencies.jar \        org.openkilda.wfm.topology.cache.CacheTopology \
+        --name=cache src/main/resources/topology.properties
+```
+
 1. Dump cache state and verify
 1. Verify create\delete\update flow
