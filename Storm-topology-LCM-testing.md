@@ -23,7 +23,7 @@ List of topologies: cache, flow, islstats, opentsdb, stats, wfm
 ```
 * Issue: Bolts execute tuples before internal state were restored.
 * State restoration implemented for Cache bolt only. Other bolts have no such functionality implemented.
-
+* Size of Dump from TE can potentially more than Kafka can handle [need check]
 
 ***
 
