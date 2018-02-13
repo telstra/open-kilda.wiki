@@ -1,3 +1,7 @@
+## Flow creation
+
+## Flow deletion
+
 ## Flow rerouting
 High level diagram of rerouting functionality. Flows will be rerouted when we receive next events:
 * switch from flow path goes down
