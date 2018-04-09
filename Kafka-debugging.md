@@ -1,6 +1,6 @@
 Consuming messages from topic:
 
-`docker exec -ti kafka /opt/kafka/bin/kafka-console-consumer.sh --topic=<TOPIC_NAME> --bootstrap-server=kafka.pendev:9092
+`docker exec -ti kafka /opt/kafka/bin/kafka-console-consumer.sh --topic=<TOPIC_NAME> --bootstrap-server=kafka.pendev:9092`
 
 List of groups
 
