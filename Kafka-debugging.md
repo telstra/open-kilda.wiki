@@ -1,3 +1,7 @@
+Topic list:
+
+`docker exec -ti kafka /opt/kafka/bin/kafka-topics.sh --zookeeper zookeeper.pendev:2181 --list`
+
 Consuming messages from topic:
 
 `docker exec -ti kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server=kafka.pendev:9092 --topic=<TOPIC_NAME>` 
