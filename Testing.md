@@ -44,8 +44,8 @@ _Virtual_ setup exercises most of the areas through acceptance scenarios defined
 	1.	Add bandwidth .. need to confirm 
 	2.	Reduce bandwidth .. need to confirm 
 	3.	Delete flow .. happy path √ 
-	4.	Change existing ingress VLAN .. need to confirm 
-	5.	Change existing egress VLAN .. need to confirm 
+	4.	Change existing ingress VLAN .. √ 
+	5.	Change existing egress VLAN .. √ 
 	6.	Remove existing ingress VLAN .. need to confirm 
 	7.	Remove existing egress VLAN .. need to confirm 
 	8.	Add ingress VLAN .. need to confirm 
