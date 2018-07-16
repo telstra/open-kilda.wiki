@@ -5,3 +5,6 @@
 
 ### port number to port name
 `ovs-vsctl -- --columns=name,ofport list Interface`
+
+### ports on sw + dpid
+`ovs-ofctl -OOpenFlow13 show <SW>`
