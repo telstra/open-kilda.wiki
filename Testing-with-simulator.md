@@ -1,3 +1,6 @@
+> ***Note:***
+> *This feature is not actually implemented and currently is on-hold.*
+
 ## General overview
 Simulator is a separate storm topology that performs the role of the speaker (floodlight) and has the following functionality:
 * _create topology_
