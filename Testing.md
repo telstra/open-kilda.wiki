@@ -1,11 +1,10 @@
 Kilda consists of next testing layers:
 - unit tests
-- [ATDD](/telstra/open-kilda/tree/develop/services/src/atdd) tests (deprecated)
 - [Functional tests](/telstra/open-kilda/tree/develop/services/src/functional-tests)
 - [ATDD-staging](/telstra/open-kilda/tree/develop/services/src/atdd-staging)
 
 Each module has a comprehensive README file, describing the purpose, how to run, etc.  
-Currently we actively develop 'unit tests' and 'functional tests' modules. ATDD is being deprecated and replaced with functional tests. ATDD-staging contains high-level cucumber scenarios which we run as smoke set and rarely update.
+Currently we actively develop 'unit tests' and 'functional tests' modules. ATDD-staging contains high-level cucumber scenarios which we run as smoke set and rarely update.
 ***
 
 ## Coverage
