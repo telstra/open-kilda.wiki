@@ -18,6 +18,8 @@ If possible, it is preferable to provide a branch with functional-test that repr
 This section contains description of all test cases that are currently covered by automation.
 - [Chaos](#chaos)
 - [StormHeavyLoad](#stormheavyload)
+- [ContentionV2](#contentionv2)
+- [Contention](#contention)
 - [FloodlightKafkaConnection](#floodlightkafkaconnection)
 - [StormLcm](#stormlcm)
 - [Log](#log)
@@ -25,17 +27,24 @@ This section contains description of all test cases that are currently covered b
 - [LogicalPort](#logicalport)
 - [License](#license)
 - [Paths](#paths)
+- [ThrottlingReroute](#throttlingreroute)
 - [FlowCrud](#flowcrud)
 - [Bandwidth](#bandwidth)
 - [FlowHistory](#flowhistory)
 - [FlowDiversity](#flowdiversity)
+- [DefaultFlow](#defaultflow)
 - [FlowPing](#flowping)
 - [AutoReroute](#autoreroute)
+- [FlowCrudV2](#flowcrudv2)
 - [FlowValidationNegative](#flowvalidationnegative)
+- [IntentionalRerouteV2](#intentionalreroutev2)
 - [FlowPriorityReroute](#flowpriorityreroute)
 - [FlowSync](#flowsync)
 - [MultiReroute](#multireroute)
+- [PinnedFlow](#pinnedflow)
+- [SwapEndpoint](#swapendpoint)
 - [ProtectedPath](#protectedpath)
+- [VxlanFlow](#vxlanflow)
 - [IntentionalReroute](#intentionalreroute)
 - [FeatureToggles](#featuretoggles)
 - [OpenTsdb](#opentsdb)
@@ -48,11 +57,14 @@ This section contains description of all test cases that are currently covered b
 - [IslReplug](#islreplug)
 - [IslMinPortSpeed](#islminportspeed)
 - [CheckLogging](#checklogging)
+- [DefaultRulesValidation](#defaultrulesvalidation)
 - [Switches](#switches)
 - [SwitchMaintenance](#switchmaintenance)
 - [PortAntiflap](#portantiflap)
 - [SwitchDelete](#switchdelete)
-- [SwitchRules](#switchrules)
+- [SwitchSync](#switchsync)
+- [FlowRules](#flowrules)
+- [DefaultRules](#defaultrules)
 - [Meters](#meters)
 - [SwitchValidationSingleSwFlow](#switchvalidationsingleswflow)
 - [SwitchFailures](#switchfailures)
@@ -83,6 +95,82 @@ Test system behavior under different factors or events that randomly appear acro
   
   > Cleanup: ----
   
+#### ContentionV2
+This spec is aimed to test different race conditions and system behavior in a concurrent
+ environment (using v2 APIs)
+
+* Parallel flow creation requests with the same name creates only 1 flow
+  
+  > When: Create the same flow in parallel multiple times
+  
+  > Then: One flow is created
+  
+  > And: Other requests have received a decline
+  
+  > Cleanup: Remove flow
+  
+* Parallel flow crud requests properly allocate/deallocate bandwidth resources
+  
+  > When: Create multiple flows on the same ISLs concurrently
+  
+  > Then: Available bandwidth on related isls is reduced based on bandwidth of created flows
+  
+  > When: Simultaneously remove all the flows
+  
+  > Then: Available bandwidth on all related isls is reverted back to normal
+  
+* Reroute can be simultaneously performed with sync rules requests and not cause any rule discrepancies
+  
+  > Given: A flow with reroute potential
+  
+  > When: Flow reroute is simultaneously requested together with sync rules requests for all related switches
+  
+  > Then: Flow is Up and path has changed
+  
+  > And: Related switches have no rule discrepancies
+  
+  > And: Flow is healthy
+  
+  > And: Cleanup: remove flow and reset costs
+  
+#### Contention
+This spec is aimed to test different race conditions and system behavior in a concurrent
+ environment.
+
+* Parallel flow creation requests with the same name creates only 1 flow
+  
+  > When: Create the same flow in parallel multiple times
+  
+  > Then: One flow is created
+  
+  > And: Other requests have received a decline
+  
+  > Cleanup: Remove flow
+  
+* Parallel flow crud requests properly allocate/deallocate bandwidth resources
+  
+  > When: Create multiple flows on the same ISLs concurrently
+  
+  > Then: Available bandwidth on related isls is reduced based on bandwidth of created flows
+  
+  > When: Simultaneously remove all the flows
+  
+  > Then: Available bandwidth on all related isls is reverted back to normal
+  
+* Reroute can be simultaneously performed with sync rules requests and not cause any rule discrepancies
+  
+  > Given: A flow with reroute potential
+  
+  > When: Flow reroute is simultaneously requested together with sync rules requests for all related switches
+  
+  > Then: Flow is Up and path has changed
+  
+  > And: Related switches have no rule discrepancies
+  
+  > And: Flow is healthy
+  
+  > And: Cleanup: remove flow and reset costs
+  
 #### FloodlightKafkaConnection
 
 * System survives temporary connection outage between Floodlight and Kafka
@@ -91,19 +179,21 @@ Test system behavior under different factors or events that randomly appear acro
   
   > Then: Right before controller alive timeout switches are still active and links are discovered
   
-  > And: After controller alive timeout switches become inactive and links are discovered
+  > And: After controller alive timeout switches become inactive but links are still discovered
   
   > When: System remains in this state for discovery timeout for ISLs
   
-  > Then: All links are discovered
+  > Then: All links are still discovered
   
   > When: Controller restores connection to Kafka
   
   > Then: All links are discovered and switches become active
   
-  > And: System is able to successfully create a flow
+  > And: System is able to successfully create a valid flow
   
   > And: Cleanup: remove the flow
+  
+  > Cleanup: ----
   
 * System can detect switch changes if they happen while Floodlight was disconnected after it reconnects
   
@@ -138,68 +228,30 @@ verify their consistency after restart.
   
   > And: Cleanup: remove flows
   
+* System's able to fail an ISL if switches on both ends go offline during restart of network topology
+  
+  > When: Kill network topology
+  
+  > And: Disconnect switches on both ends of ISL
+  
+  > And: Deploy network topology back
+  
+  > Then: Switches are recognized as being deactivated
+  
+  > And: ISL between the switches gets failed after discovery timeout
+  
+  > And: Cleanup: restore switch and failed ISLs
+  
+  > Cleanup: ----
+  
 #### Log
 This test suite checks that we are able to enable/disable:
  - log messages;
  - OF log messages.
  And checks that we are able to do the CRUD actions with the remote log server configuration.
 
-* Able to enable 'log messages'
-  
-  > When: Try to turn on 'log messages'
-  
-  > Then: The 'log messages' is turned on
-  
-  > When: Try to turn off 'log messages'
-  
-  > Then: The 'log messages' is turned off
-  
-  > Cleanup: Restore default state
-  
-* Able to enable 'OF log messages'
-  
-  > When: Try to turn on 'OF log messages'
-  
-  > Then: The 'OF log messages' is turned on
-  
-  > When: Try to turn off 'OF log messages'
-  
-  > Then: The 'OF log messages' is turned off
-  
-  > Cleanup: Restore default state
-  
-* Able to manipulate(CRUD) with a remote log server
-  
-  > When: Remove current remote log server configuration
-  
-  > Then: Current remote log server configuration is deleted
-  
-  > When: Try to set custom remote log server
-  
-  > Then: New custom remote log server configuration is set
-  
-  > Cleanup: Restore original configuration
-  
-* Not able to set incorrect remote log server configuration(ip/port): 1.1.1.1111/10514
-  
-  > When: Try to set incorrect configuration
-  
-  > Then: Human readable error is returned
-  
-* Not able to set incorrect remote log server configuration(ip/port): 1.1.11.111/65537
-  
-  > When: Try to set incorrect configuration
-  
-  > Then: Human readable error is returned
-  
 #### GrpcCommon
 
-* Able to get switch status
-  
-  > When: Get switch status
-  
-  > Then: Response is not null and needed fields are returned
-  
 #### LogicalPort
 This test suite checks the CRUD actions on a logical port.
 Logical ports are defined by associating a single physical port to them to define
@@ -209,60 +261,12 @@ a list of BFD ports to them to create a LAG for fast-failover for BFD sessions.
 
 NOTE: The GRPC implementation supports the LAG type only and it is set by default.
 
-* Able to create/read/delete logicalport
-  
-  > When: Create logical port
-  
-  > Then: Able to get the created logical port
-  
-  > And: The created port is exist in a list of all logical port
-  
-  > When: Try to delete the created logical port
-  
-  > Then: Logical port is deleted
-  
-  > When: Try to get the deleted logical port
-  
-  > Then: Human readable error is returned
-  
-  > Cleanup: Remove created port
-  
-* Not able to create logical port with incorrect port number(lPort/sPort): 99/null
-  
-  > When: Try to create logical port: 99/null
-  
-  > Then: Human readable error is returned.
-  
-* Not able to create logical port with incorrect port number(lPort/sPort): 63488/null
-  
-  > When: Try to create logical port: 63488/null
-  
-  > Then: Human readable error is returned.
-  
-* Not able to create logical port with incorrect port number(lPort/sPort): null/44444
-  
-  > When: Try to create logical port: null/44444
-  
-  > Then: Human readable error is returned.
-  
-* Not able to delete non-existent logical port number
-  
-  > When: Try to delete incorrect logicalPortNumber
-  
-  > Then: Human readable error is returned.
-  
 #### License
 NoviWare software license file is used to activate the basic and licensed features.
 If you want to test full functionality then you have to perform the following manual tests:
     - set license by 'file name'. File name is a file with license on switch.
     - set license by 'license data'
 
-* Not able to set incorrect license
-  
-  > When: Try to set incorrect license key
-  
-  > Then: An error is received (400 code)
-  
 #### Paths
 
 * Get paths between not neighboring switches
@@ -293,10 +297,60 @@ If you want to test full functionality then you have to perform the following ma
   
   > Then: Get 404 NotFound error
   
+#### ThrottlingReroute
+This test verifies that we do not perform a reroute as soon as we receive a reroute request (we talk only about
+automatic reroutes here; manual reroutes are still performed instantly). Instead, system waits for 'reroute.delay'
+seconds and if no new reroute requests are issued, it performs ONE reroute for each requested flowId. If ANY new reroute
+is issued during 'reroute.delay' the timer is refreshed. 
+System should stop refreshing the timer if 'reroute.hardtimeout' is reached and perform all the queued reroutes (unique 
+for each flowId).
+
+* Reroute is not performed while new reroutes are being issued
+  
+  > Given: Multiple flows that can be rerouted independently (use short unique paths)
+  
+  > When: All flows break one by one
+  
+  > Then: The oldest broken flow is still not rerouted before rerouteDelay run out
+  
+  > And: The oldest broken flow is rerouted when the rerouteDelay runs out
+  
+  > And: The rest of the flows are rerouted too
+  
+  > And: cleanup: restore broken paths and delete flows
+  
+* Reroute is performed after hard timeout even though new reroutes are still being issued
+  
+  > Given: Multiple flows that can be rerouted independently (use short unique paths)
+  
+  > When: All flows begin to continuously reroute in a loop
+  
+  > Then: Right until hard timeout should run out no flow reroutes happen
+  
+  > And: Flows should start to reroute after hard timeout, eventhough reroutes are still being triggered
+  
+  > And: cleanup: delete flows
+  
+  > Cleanup: revive all paths
+  
+* Flow can be safely deleted while it is in the reroute window waiting for reroute
+  
+  > Given: A flow
+  
+  > When: Init a flow reroute by breaking current path
+  
+  > And: Immediately remove the flow before reroute delay runs out and flow is actually rerouted
+  
+  > Then: The flow is not present in NB
+  
+  > And: Related switches have no excess rules
+  
+  > And: cleanup: restore broken path
+  
 #### FlowCrud
 Verify CRUD operations and health of most typical types of flows on different types of switches.
 
-* Valid flow without transit switch and with random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:03)
+* Valid flow without transit switch and with random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
   
   > Given: A flow
   
@@ -314,7 +368,7 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: No rule discrepancies on every switch of the flow
   
-* Valid flow without transit switch and without vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:03)
+* Valid flow without transit switch and without vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
   
   > Given: A flow
   
@@ -332,7 +386,7 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: No rule discrepancies on every switch of the flow
   
-* Valid flow without transit switch and vlan only on src has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:03)
+* Valid flow without transit switch and vlan only on src has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
   
   > Given: A flow
   
@@ -350,7 +404,7 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: No rule discrepancies on every switch of the flow
   
-* Valid flow with transit switch and random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:07 - 00:00:00:00:00:00:00:03)
+* Valid flow with transit switch and random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
   
   > Given: A flow
   
@@ -368,7 +422,7 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: No rule discrepancies on every switch of the flow
   
-* Valid flow with transit switch and no vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:07 - 00:00:00:00:00:00:00:03)
+* Valid flow with transit switch and no vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
   
   > Given: A flow
   
@@ -386,7 +440,7 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: No rule discrepancies on every switch of the flow
   
-* Valid flow with transit switch and vlan only on dst has traffic and no rule discrepancies (00:00:00:00:00:00:00:07 - 00:00:00:00:00:00:00:03)
+* Valid flow with transit switch and vlan only on dst has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
   
   > Given: A flow
   
@@ -518,6 +572,78 @@ Verify CRUD operations and health of most typical types of flows on different ty
   
   > And: Cleanup: delete flows
   
+* Able to create a second flow if default and tagged flows on the same port on dst switch
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with default and tagged flows on the same port on dst switch
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if default and tagged flows on the same port on src switch
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with default and tagged flows on the same port on src switch
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if tagged and default flows on the same port on dst switch
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with tagged and default flows on the same port on dst switch
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if tagged and default flows on the same port on src switch
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with tagged and default flows on the same port on src switch
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if default and tagged flows on the same ports on src and dst switches
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with default and tagged flows on the same ports on src and dst switches
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if tagged and default flows on the same ports on src and dst switches
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with tagged and default flows on the same ports on src and dst switches
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
 * Able to create single switch single port flow with different vlan (00:00:00:00:00:00:00:02)
   
   > Given: A flow
@@ -571,62 +697,6 @@ Verify CRUD operations and health of most typical types of flows on different ty
   > Given: A potential flow
   
   > And: Another potential flow with the same vlans on the same port on dst switch
-  
-  > When: Create the first flow
-  
-  > And: Try creating the second flow which conflicts
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete the dominant flow
-  
-* Unable to create flow with no vlan vs vlan on the same port on src switch
-  
-  > Given: A potential flow
-  
-  > And: Another potential flow with no vlan vs vlan on the same port on src switch
-  
-  > When: Create the first flow
-  
-  > And: Try creating the second flow which conflicts
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete the dominant flow
-  
-* Unable to create flow with no vlan vs vlan on the same port on dst switch
-  
-  > Given: A potential flow
-  
-  > And: Another potential flow with no vlan vs vlan on the same port on dst switch
-  
-  > When: Create the first flow
-  
-  > And: Try creating the second flow which conflicts
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete the dominant flow
-  
-* Unable to create flow with vlan vs no vlan on the same port on src switch
-  
-  > Given: A potential flow
-  
-  > And: Another potential flow with vlan vs no vlan on the same port on src switch
-  
-  > When: Create the first flow
-  
-  > And: Try creating the second flow which conflicts
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete the dominant flow
-  
-* Unable to create flow with vlan vs no vlan on the same port on dst switch
-  
-  > Given: A potential flow
-  
-  > And: Another potential flow with vlan vs no vlan on the same port on dst switch
   
   > When: Create the first flow
   
@@ -691,54 +761,6 @@ Verify CRUD operations and health of most typical types of flows on different ty
   > And: Cleanup: delete flows
   
 * Unable to update flow (the same vlans on the same port on dst switch)
-  
-  > Given: Two potential flows
-  
-  > When: Create two flows
-  
-  > And: Try updating the second flow which should conflict with the first one
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete flows
-  
-* Unable to update flow (no vlan vs vlan on the same port on src switch)
-  
-  > Given: Two potential flows
-  
-  > When: Create two flows
-  
-  > And: Try updating the second flow which should conflict with the first one
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete flows
-  
-* Unable to update flow (no vlan vs vlan on the same port on dst switch)
-  
-  > Given: Two potential flows
-  
-  > When: Create two flows
-  
-  > And: Try updating the second flow which should conflict with the first one
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete flows
-  
-* Unable to update flow (vlan vs no vlan on the same port on src switch)
-  
-  > Given: Two potential flows
-  
-  > When: Create two flows
-  
-  > And: Try updating the second flow which should conflict with the first one
-  
-  > Then: Error is returned, stating a readable reason of conflict
-  
-  > And: Cleanup: delete flows
-  
-* Unable to update flow (vlan vs no vlan on the same port on dst switch)
   
   > Given: Two potential flows
   
@@ -873,6 +895,78 @@ Verify CRUD operations and health of most typical types of flows on different ty
   > Then: Flow is not created
   
   > And: Cleanup: Restore status of the ISL and delete new created ISL
+  
+* Able to CRUD a metered single switch pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* Able to CRUD an unmetered single switch pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* Able to CRUD a metered pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* Able to CRUD an unmetered pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* System doesn't allow to create a one-switch flow on a DEACTIVATED switch
+  
+  > Given: A deactivated switch
+  
+  > When: Create a flow
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Activate the switch and reset costs
+  
+* System recreates excess meter when flow is created with the same meterId
+  
+  > Given: A Noviflow switch
+  
+  > And: Create excess meters on the given switch
+  
+  > When: Create several flows
+  
+  > Then: Needed amount of flow was created
+  
+  > And: Needed amount of meter was recreated
+  
+  > And: Cleanup: Delete the flows and excess meters
   
 #### Bandwidth
 Verify that ISL's bandwidth behaves consistently and does not allow any oversubscribtions etc.
@@ -1030,7 +1124,9 @@ Refer to https://github.com/telstra/open-kilda/issues/1231 for more details.
   
   > When: Create three flows with diversity enabled
   
-  > Then: All flows have different paths
+  > Then: All flows have diverse flow IDs in response
+  
+  > And: All flows have different paths
   
   > And: Delete flows
   
@@ -1043,6 +1139,8 @@ Refer to https://github.com/telstra/open-kilda/issues/1231 for more details.
   > When: Update the second flow to become diverse
   
   > Then: The flow became diverse and changed the path
+  
+  > And: All flows except last one have the 'diverse_with' field
   
   > When: Update the third flow to become diverse
   
@@ -1060,9 +1158,13 @@ Refer to https://github.com/telstra/open-kilda/issues/1231 for more details.
   
   > Then: The flow became not diverse and rerouted to the more preferable path (path of the first flow)
   
+  > And: The 'diverse_with' field is removed
+  
   > When: Update the third flow to become not diverse
   
   > Then: The flow became not diverse and rerouted to the more preferable path (path of the first flow)
+  
+  > And: The 'diverse_with' field is removed
   
   > And: Delete flows
   
@@ -1139,6 +1241,57 @@ Refer to https://github.com/telstra/open-kilda/issues/1231 for more details.
   > Then: Flow path response for all flows has correct overlapping segments stats
   
   > And: Delete flows
+  
+#### DefaultFlow
+System allows to create default port(vlan=0) and simple flow(vlan=<any number>) on the same port.
+Default flow has lower priority than simple flow.
+Also system allows to pass tagged traffic via default flow.
+
+* Systems allows to pass traffic via default and vlan flow when they are on the same port
+  
+  > Given: At least 3 traffGen switches
+  
+  > When: Create a vlan flow
+  
+  > And: Create a default flow with the same srcSwitch and different dstSwitch
+  
+  > Then: The default flow  has less priority than the vlan flow
+  
+  > And: System allows traffic on the vlan flow
+  
+  > And: System allows traffic on the default flow
+  
+  > And: Cleanup: Delete the flows
+  
+* System allows tagged traffic via default flow(0<->0)
+  
+  > When: Create a default flow
+  
+  > Then: System allows tagged traffic on the default flow
+  
+  > And: Cleanup: Delete the flows
+  
+* Unable to send traffic from simple flow into default flow and vice versa
+  
+  > Given: A default flow
+  
+  > And: A simple flow
+  
+  > When: Try to send traffic from simple flow into default flow and vice versa
+  
+  > Then: System doesn't allow to send traffic in these directions
+  
+  > And: Cleanup: Delete the flows
+  
+* Unable to create two default flow on the same port
+  
+  > When: Create first default flow
+  
+  > And: Try to create second default flow on the same port
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Delete the flow
   
 #### FlowPing
 This spec tests all the functionality related to flow pings. 
@@ -1486,6 +1639,513 @@ Verify different cases when Kilda is supposed to automatically reroute certain f
   
   > And: Bring flow ports up and delete the flow
   
+#### FlowCrudV2
+Verify CRUD operations and health of most typical types of flows on different types of switches.
+
+* Valid flow without transit switch and with random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid flow without transit switch and without vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid flow without transit switch and vlan only on src has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid flow with transit switch and random vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid flow with transit switch and no vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid flow with transit switch and vlan only on dst has traffic and no rule discrepancies (00:00:00:00:00:00:00:03 - 00:00:00:00:00:00:00:07)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid single-switch flow with vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid single-switch flow without vlans has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Valid single-switch flow with vlan only on dst has traffic and no rule discrepancies (00:00:00:00:00:00:00:08 - 00:00:00:00:00:00:00:08)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on every switch of the flow
+  
+  > And: No discrepancies when doing flow validation
+  
+  > And: The flow allows traffic (only applicable flows are checked)
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on every switch of the flow
+  
+* Able to create a second flow if same switch-port but vlans on src and dst are swapped
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with same switch-port but vlans on src and dst are swapped
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if same switch-port but vlans on src and dst are different
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with same switch-port but vlans on src and dst are different
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if vlan-port of new src = vlan-port of existing dst (+ different src)
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with vlan-port of new src = vlan-port of existing dst (+ different src)
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if vlan-port of new dst = vlan-port of existing src (but different switches)
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with vlan-port of new dst = vlan-port of existing src (but different switches)
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create a second flow if vlan of new dst = vlan of existing src and port of new dst = port of existing dst
+  
+  > Given: Two potential flows that should not conflict
+  
+  > When: Create the first flow
+  
+  > And: Try creating a second flow with vlan of new dst = vlan of existing src and port of new dst = port of existing dst
+  
+  > Then: Both flows are successfully created
+  
+  > And: Cleanup: delete flows
+  
+* Able to create single switch single port flow with different vlan (00:00:00:00:00:00:00:02)
+  
+  > Given: A flow
+  
+  > Expect: No rule discrepancies on the switch
+  
+  > And: No discrepancies when doing flow validation
+  
+  > When: Remove the flow
+  
+  > Then: The flow is not present in NB
+  
+  > And: ISL bandwidth is restored
+  
+  > And: No rule discrepancies on the switch after delete
+  
+* Able to validate flow with zero bandwidth
+  
+  > Given: A flow with zero bandwidth
+  
+  > When: Create a flow with zero bandwidth
+  
+  > Then: Validation of flow with zero bandwidth must be succeed
+  
+  > And: Cleanup: delete the flow
+  
+* Unable to create single-switch flow with the same ports and vlans on both sides
+  
+  > Given: Potential single-switch flow with the same ports and vlans on both sides
+  
+  > When: Try creating such flow
+  
+  > Then: Error is returned, stating a readable reason
+  
+* Unable to create flow with the same vlans on the same port on src switch
+  
+  > Given: A potential flow
+  
+  > And: Another potential flow with the same vlans on the same port on src switch
+  
+  > When: Create the first flow
+  
+  > And: Try creating the second flow which conflicts
+  
+  > Then: Error is returned, stating a readable reason of conflict
+  
+  > And: Cleanup: delete the dominant flow
+  
+* Unable to create flow with the same vlans on the same port on dst switch
+  
+  > Given: A potential flow
+  
+  > And: Another potential flow with the same vlans on the same port on dst switch
+  
+  > When: Create the first flow
+  
+  > And: Try creating the second flow which conflicts
+  
+  > Then: Error is returned, stating a readable reason of conflict
+  
+  > And: Cleanup: delete the dominant flow
+  
+* Unable to create flow with no vlan, both flows are on the same port on src switch
+  
+  > Given: A potential flow
+  
+  > And: Another potential flow with no vlan, both flows are on the same port on src switch
+  
+  > When: Create the first flow
+  
+  > And: Try creating the second flow which conflicts
+  
+  > Then: Error is returned, stating a readable reason of conflict
+  
+  > And: Cleanup: delete the dominant flow
+  
+* Unable to create flow with no vlan, both flows are on the same port on dst switch
+  
+  > Given: A potential flow
+  
+  > And: Another potential flow with no vlan, both flows are on the same port on dst switch
+  
+  > When: Create the first flow
+  
+  > And: Try creating the second flow which conflicts
+  
+  > Then: Error is returned, stating a readable reason of conflict
+  
+  > And: Cleanup: delete the dominant flow
+  
+* Unable to create flow with the same flow ID
+  
+  > Given: A potential flow
+  
+  > And: Another potential flow with the same flow ID
+  
+  > When: Create the first flow
+  
+  > And: Try creating the second flow which conflicts
+  
+  > Then: Error is returned, stating a readable reason of conflict
+  
+  > And: Cleanup: delete the dominant flow
+  
+* A flow cannot be created with asymmetric forward and reverse paths
+  
+  > Given: Two active neighboring switches with two possible flow paths at least and different number of hops
+  
+  > And: Make all shorter forward paths not preferable. Shorter reverse paths are still preferable
+  
+  > When: Create a flow
+  
+  > Then: The flow is built through one of the long paths
+  
+  > And: The flow has symmetric forward and reverse paths even though there is a more preferable reverse path
+  
+  > And: Delete the flow and reset costs
+  
+* Error is returned if there is no available path to source switch
+  
+  > Given: A switch that has no connection to other switches
+  
+  > When: Try building a flow using the isolated switch
+  
+  > Then: Error is returned, stating that there is no path found for such flow
+  
+  > And: Cleanup: restore connection to the isolated switch and reset costs
+  
+* Error is returned if there is no available path to destination switch
+  
+  > Given: A switch that has no connection to other switches
+  
+  > When: Try building a flow using the isolated switch
+  
+  > Then: Error is returned, stating that there is no path found for such flow
+  
+  > And: Cleanup: restore connection to the isolated switch and reset costs
+  
+* Removing flow while it is still in progress of being set up should not cause rule discrepancies
+  
+  > Given: A potential flow
+  
+  > When: Init creation of a new flow
+  
+  > And: Immediately remove the flow
+  
+  > Then: All related switches have no discrepancies in rules
+  
+* Unable to create a flow on an isl port in case port is occupied on a source switch
+  
+  > Given: An isl
+  
+  > When: Try to create a flow using isl port
+  
+  > Then: Flow is not created
+  
+* Unable to create a flow on an isl port in case port is occupied on a destination switch
+  
+  > Given: An isl
+  
+  > When: Try to create a flow using isl port
+  
+  > Then: Flow is not created
+  
+* Unable to create a flow on an isl port when ISL status is FAILED
+  
+  > Given: An inactive isl with failed state
+  
+  > When: Try to create a flow using ISL src port
+  
+  > Then: Flow is not created
+  
+  > And: Cleanup: Restore state of the ISL
+  
+* Unable to create a flow on an isl port when ISL status is MOVED
+  
+  > Given: An inactive isl with moved state
+  
+  > When: Try to create a flow using ISL src port
+  
+  > Then: Flow is not created
+  
+  > And: Cleanup: Restore status of the ISL and delete new created ISL
+  
+* Able to CRUD unmetered one-switch pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* Able to CRUD pinned flow
+  
+  > When: Create a flow
+  
+  > Then: Pinned flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* System doesn't allow to create a one-switch flow on a DEACTIVATED switch
+  
+  > Given: Disconnected switch
+  
+  > When: Try to create a one-switch flow on a deactivated switch
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Connect switch back to the controller
+  
+* System allows to CRUD protected flow
+  
+  > Given: Two active not neighboring switches with two diverse paths at least
+  
+  > When: Create flow with protected path
+  
+  > Then: Flow is created with protected path
+  
+  > And: Rules for main and protected paths are created
+  
+  > And: Validation of flow must be successful
+  
+  > When: Update flow: disable protected path(allocateProtectedPath=false)
+  
+  > Then: Protected path is disabled
+  
+  > And: Rules for protected path are deleted
+  
+  > And: Cleanup: delete the flow
+  
+* System allows to create diverse flows
+  
+  > Given: Two active not neighboring switches with three diverse paths at least
+  
+  > When: Create three flows with diversity enabled
+  
+  > Then: All flows have diverse flow IDs in response
+  
+  > And: All flows have different paths
+  
+  > And: Delete flows
+  
+* System allows to set/update description/priority/max-latency for a flow
+  
+  > Given: Two active neighboring switches
+  
+  > And: Value for each field
+  
+  > When: Create a flow with predefined values
+  
+  > Then: Flow is created with needed values
+  
+  > When: Update predefined values
+  
+  > Then: Flow is updated correctly
+  
+  > And: Cleanup: Delete the flow
+  
+* Systems allows to pass traffic via default and vlan flow when they are on the same port
+  
+  > Given: At least 3 traffGen switches
+  
+  > When: Create a vlan flow
+  
+  > And: Create a default flow with the same srcSwitch and different dstSwitch
+  
+  > Then: The default flow has less priority than the vlan flow
+  
+  > And: System allows traffic on the vlan flow
+  
+  > And: System allows traffic on the default flow
+  
+  > And: Cleanup: Delete the flows
+  
 #### FlowValidationNegative
 The specification covers the following scenarios:
               -- Deleting flow rule from a switch and check if switch and flow validation fails.
@@ -1801,21 +2461,72 @@ The specification covers the following scenarios:
   
   > And: Cleanup: delete the flow
   
+#### IntentionalRerouteV2
+Verify that on-demand reroute operations are performed accurately.
+
+* Not able to reroute to a path with not enough bandwidth available
+  
+  > Given: A flow with alternate paths available
+  
+  > When: Make the current path less preferable than alternatives
+  
+  > And: Make all alternative paths to have not enough bandwidth to handle the flow
+  
+  > And: Init a reroute to a more preferable path
+  
+  > Then: The flow is NOT rerouted because of not enough bandwidth on alternative paths
+  
+  > And: Remove the flow, restore the bandwidth on ISLs, reset costs
+  
+* Able to reroute to a better path if it has enough bandwidth
+  
+  > Given: A flow with alternate paths available
+  
+  > When: Make one of the alternative paths to be the most preferable among all others
+  
+  > And: Make the future path to have exact bandwidth to handle the flow
+  
+  > And: Init a reroute of the flow
+  
+  > Then: The flow is successfully rerouted and goes through the preferable path
+  
+  > And: 'Thin' ISL has 0 available bandwidth left
+  
+  > And: Remove the flow, restore bandwidths on ISLs, reset costs
+  
+* Intentional flow reroute is not causing any packet loss
+  
+  > Given: An unmetered flow going through a long not preferable path(reroute potential)
+  
+  > When: Start traffic examination
+  
+  > And: While traffic flow is active, request a flow reroute
+  
+  > Then: Flow is rerouted
+  
+  > And: Traffic examination result shows acceptable packet loss percentage
+  
+  > And: Remove the flow
+  
+* Able to reroute to a path with not enough bandwidth available in case ignoreBandwidth=true
+  
+  > Given: A flow with alternate paths available
+  
+  > When: Make the current path less preferable than alternatives
+  
+  > And: Make all alternative paths to have not enough bandwidth to handle the flow
+  
+  > And: Init a reroute to a more preferable path
+  
+  > Then: The flow is rerouted because ignoreBandwidth=true
+  
+  > And: Available bandwidth was not changed while rerouting due to ignoreBandwidth=true
+  
+  > And: Remove the flow, restore the bandwidth on ISLs, reset costs
+  
 #### FlowPriorityReroute
 
-* System is able to reroute(automatically) flow in the correct order based on the priority field [0]
-  
-  > Given: Three flows on the same path, with alt paths available
-  
-  > When: Init simultaneous reroute for all flows by bringing current path's ISL down
-  
-  > Then: Flows were rerouted
-  
-  > And: Reroute procedure was done based on the priority field
-  
-  > And: Cleanup: revert system to original state
-  
-* System is able to reroute(automatically) flow in the correct order based on the priority field [1]
+* System is able to reroute(automatically) flow #info in the correct order based on the priority field
   
   > Given: Three flows on the same path, with alt paths available
   
@@ -1893,6 +2604,668 @@ The specification covers the following scenarios:
   
   > And: Cleanup: revert system to original state
   
+#### PinnedFlow
+A new flag of flow that indicates that flow shouldn't be rerouted in case of auto-reroute.
+- In case of isl down such flow should be marked as DOWN.
+- On Isl up event such flow shouldn't be re-routed as well.
+  Instead kilda should verify that it's path is online and mark flow as UP.
+
+* System doesn't reroute(automatically) pinned flow when flow path is partially broken
+  
+  > Given: A pinned flow going through a long not preferable path
+  
+  > When: Make alt path more preferable than current path
+  
+  > And: Init reroute by bringing current path's ISL down one by one
+  
+  > Then: Flow is not rerouted and marked as DOWN when the first ISL is broken
+  
+  > And: Rules and meters are not changed
+  
+  > When: The broken ISLs are restored one by one
+  
+  > Then: Flow is marked as UP when the last ISL is restored
+  
+  > And: Cleanup: revert system to original state
+  
+* System is able to reroute(intentionally) pinned flow
+  
+  > Given: A pinned flow with alt path available
+  
+  > When: Make another path more preferable
+  
+  > And: Init reroute(manually)
+  
+  > Then: Flow is rerouted
+  
+  > And: Cleanup: revert system to original state
+  
+* System doesn't allow to create pinned and protected flow at the same time
+  
+  > When: Try to create pinned and protected flow
+  
+  > Then: Human readable error is returned
+  
+* System doesn't allow to enable the protected path flag on a pinned flow
+  
+  > Given: A pinned flow
+  
+  > When: Update flow: enable the allocateProtectedPath flag(allocateProtectedPath=true)
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Delete the flow
+  
+#### SwapEndpoint
+
+* Able to swap endpoints(no vlan vs vlan on the same port on src switch)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(same port, swap vlans on dst switch + third idle novlan flow on that port)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(vlan on src1 <-> vlan on dst2, same port numbers)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(port on dst1 <-> port on src2, vlans are equal)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(switch on src1 <-> switch on dst2, other params random)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(both endpoints swap, same switches)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(endpoints src1 <-> dst2, same switches)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints(endpoints src1 <-> src2, different src switches, same dst)
+  
+  > Given: Some flows in the system according to preconditions
+  
+  > When: Try to swap endpoints with null
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any rule discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap vlans (src1 <-> dst2, dst1 <-> src2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap vlans for flows
+  
+  > Then: Vlans are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap ports (src1 <-> dst2, dst1 <-> src2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap ports for flows
+  
+  > Then: Ports are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap switches (src1 <-> dst2, dst1 <-> src2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap switches for flows
+  
+  > Then: Switches are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (src1 <-> src2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> dst2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (src1 <-> dst2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> src2) for two flows with the same source and different destination switches
+  
+  > Given: Two flows with the same source and different destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap vlans (src1 <-> dst2, dst1 <-> src2) for two flows with different source and the same destination switches
+  
+  > Given: Two flows with different source and the same destination switches
+  
+  > When: Try to swap vlans for flows
+  
+  > Then: Vlans are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap ports (src1 <-> dst2, dst1 <-> src2) for two flows with different source and the same destination switches
+  
+  > Given: Two flows with different source and the same destination switches
+  
+  > When: Try to swap ports for flows
+  
+  > Then: Ports are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap switches (src1 <-> dst2, dst1 <-> src2) for two flows with different source and the same destination switches
+  
+  > Given: Two flows with different source and the same destination switches
+  
+  > When: Try to swap switches for flows
+  
+  > Then: Switches are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap vlans (src1 <-> dst2, dst1 <-> src2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap vlans for flows
+  
+  > Then: Vlans are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap ports (src1 <-> dst2, dst1 <-> src2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap ports for flows
+  
+  > Then: Ports are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap switches (src1 <-> dst2, dst1 <-> src2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap switches for flows
+  
+  > Then: Switches are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (src1 <-> src2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> dst2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (src1 <-> dst2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> src2) for two flows with different source and destination switches
+  
+  > Given: Two flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Unable to swap endpoints for existing flow and non-existing flow
+  
+  > Given: An active flow
+  
+  > When: Try to swap endpoints for existing flow and non-existing flow
+  
+  > Then: An error is received (404 code)
+  
+  > And: Delete the flow
+  
+* Unable to swap ports and vlans for two flows (the same ports and vlans on src switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap ports and vlans for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap ports and vlans for two flows (the same ports and vlans on dst switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap ports and vlans for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap vlans for two flows (the same vlans on the same port on src switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap vlans for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap vlans for two flows (the same vlans on the same port on dst switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap vlans for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap ports for two flows (no vlans, both flows are on the same port on src switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap ports for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap ports for two flows (no vlans, both flows are on the same port on dst switch)
+  
+  > Given: Three active flows
+  
+  > When: Try to swap ports for two flows
+  
+  > Then: An error is received (409 code)
+  
+  > And: Delete flows
+  
+* Unable to swap endpoints for two flows (the same src endpoint for flows)
+  
+  > Given: Two active flows
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Delete flows
+  
+* Unable to swap endpoints for two flows (the same dst endpoint for flows)
+  
+  > Given: Two active flows
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Delete flows
+  
+* Unable to swap ports for two flows (port is occupied by ISL on src switch)
+  
+  > Given: Two active flows
+  
+  > When: Try to swap ports for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Delete flows
+  
+* Unable to swap ports for two flows (port is occupied by ISL on dst switch)
+  
+  > Given: Two active flows
+  
+  > When: Try to swap ports for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Delete flows
+  
+* Able to swap endpoints for two flows when all bandwidth on ISL is consumed
+  
+  > Given: Create two flows with different source and the same destination switches
+  
+  > And: Update the first flow so that it consumes all bandwidth on the link
+  
+  > And: Break all alternative paths for the first flow
+  
+  > And: Update max bandwidth for the second flow's link so that it is equal to max bandwidth of the first flow
+  
+  > And: Break all alternative paths for the second flow
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Restore topology and delete flows
+  
+* Unable to swap endpoints for two flows when not enough bandwidth on ISL
+  
+  > Given: Create two flows with different source and the same destination switches
+  
+  > And: Update the first flow so that it consumes all bandwidth on the link
+  
+  > And: Break all alternative paths for the first flow
+  
+  > And: Update max bandwidth for the second flow's link so that it is not enough bandwidth for the first flow
+  
+  > And: Break all alternative paths for the second flow
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Restore topology and delete flows
+  
+* Able to swap endpoints for two flows when not enough bandwidth on ISL and ignore_bandwidth=true
+  
+  > Given: Create two flows with different source and the same destination switches
+  
+  > And: Update the first flow so that it consumes all bandwidth on the link
+  
+  > And: Break all alternative paths for the first flow
+  
+  > And: Update max bandwidth for the second flow's link so that it is not enough bandwidth for the first flow
+  
+  > And: Break all alternative paths for the second flow
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Restore topology and delete flows
+  
+* Unable to swap endpoints for two flows when one of them is inactive
+  
+  > Given: Create two flows with different source and the same destination switches
+  
+  > And: Break all paths for the first flow
+  
+  > When: Try to swap endpoints for two flows
+  
+  > Then: An error is received (400 code)
+  
+  > And: Restore topology and delete flows
+  
+* Able to swap endpoints (src1 <-> src2) for two protected flows
+  
+  > Given: Two protected flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> dst2) for two protected flows
+  
+  > Given: Two protected flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (src1 <-> dst2) for two protected flows
+  
+  > Given: Two protected flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* Able to swap endpoints (dst1 <-> src2) for two protected flows
+  
+  > Given: Two protected flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: Delete flows
+  
+* A protected flow with swapped endpoint allows traffic on main and protected paths
+  
+  > Given: Two protected flows with different source and destination switches
+  
+  > When: Try to swap endpoints for flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: Switch validation doesn't show any missing/excess rules and meters
+  
+  > And: The first flow allows traffic on the main path
+  
+  > And: The first flow allows traffic on the protected path
+  
+  > And: Delete flows
+  
 #### ProtectedPath
 Protected path - it is pre-calculated, reserved, and deployed (except ingress rule),
 so we can switch traffic fast.
@@ -1904,11 +3277,13 @@ System can start to use protected path in two case:
 - main path is down;
 - we send the 'swap' request for a flow with protected path('/v1/flows/{flow_id}/swap')
 
+A flow has the status degraded in case when the main path is up and the protected path is down.
+
 Main and protected paths can't use the same link.
 
 * Able to create a flow with protected path when maximumBandwidth=1000, vlan=3378
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create flow with protected path
   
@@ -1922,7 +3297,7 @@ Main and protected paths can't use the same link.
   
 * Able to create a flow with protected path when maximumBandwidth=0, vlan=3378
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create flow with protected path
   
@@ -1936,7 +3311,7 @@ Main and protected paths can't use the same link.
   
 * Able to create a flow with protected path when maximumBandwidth=1000, vlan=0
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create flow with protected path
   
@@ -1950,7 +3325,7 @@ Main and protected paths can't use the same link.
   
 * Able to create a flow with protected path when maximumBandwidth=0, vlan=0
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create flow with protected path
   
@@ -1964,7 +3339,7 @@ Main and protected paths can't use the same link.
   
 * Able to enable/disable protected path on a flow
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create flow without protected path
   
@@ -2006,7 +3381,7 @@ Main and protected paths can't use the same link.
   
 * System is able to switch a metered flow to protected path
   
-  > Given: Two active not neighboring switches with three possible paths at least
+  > Given: Two active not neighboring switches with three diverse paths at least
   
   > When: Create flow with protected path
   
@@ -2028,7 +3403,7 @@ Main and protected paths can't use the same link.
   
 * System is able to switch an unmetered flow to protected path
   
-  > Given: Two active not neighboring switches with three possible paths at least
+  > Given: Two active not neighboring switches with three diverse paths at least
   
   > When: Create flow with protected path
   
@@ -2048,25 +3423,9 @@ Main and protected paths can't use the same link.
   
   > And: Cleanup: revert system to original state
   
-* System reroutes a metered flow to more preferable path and ignore protected path when reroute is intentional
+* System reroutes #flowDescription flow to more preferable path and ignores protected path when reroute is intentional
   
-  > Given: Two active neighboring switches with two possible paths at least
-  
-  > And: A flow with protected path
-  
-  > When: Make the current and protected path less preferable than alternatives
-  
-  > And: Init intentional reroute
-  
-  > Then: Flow is rerouted
-  
-  > And: Path is not changed to protected path
-  
-  > And: Cleanup: revert system to original state
-  
-* System reroutes an unmetered flow to more preferable path and ignore protected path when reroute is intentional
-  
-  > Given: Two active neighboring switches with two possible paths at least
+  > Given: Two active neighboring switches with two diverse paths at least
   
   > And: A flow with protected path
   
@@ -2080,9 +3439,9 @@ Main and protected paths can't use the same link.
   
   > And: Cleanup: revert system to original state
   
-* System is able to switch a metered flow to protected path and ignore more preferable path when reroute is automatical
+* System is able to switch a metered flow to protected path and ignores more preferable path when reroute is automatical
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > And: A flow with protected path
   
@@ -2098,9 +3457,9 @@ Main and protected paths can't use the same link.
   
   > And: Cleanup: revert system to original state
   
-* System is able to switch an unmetered flow to protected path and ignore more preferable path when reroute is automatical
+* System is able to switch an unmetered flow to protected path and ignores more preferable path when reroute is automatical
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > And: A flow with protected path
   
@@ -2164,11 +3523,13 @@ Main and protected paths can't use the same link.
   
   > Then: Flow is created with protected path
   
+  > And: One transit vlan is created for main and protected paths
+  
   > And: Cleanup: delete the flow and restore available bandwidth
   
 * System is able to recalculate protected path when protected path is broken
   
-  > Given: Two active not neighboring switches with two possible paths at least
+  > Given: Two active not neighboring switches with two diverse paths at least
   
   > When: Create a flow with protected path
   
@@ -2240,9 +3601,7 @@ Main and protected paths can't use the same link.
   
 * Able to swap main and protected paths manually
   
-  > Given: Two active not neighboring switches with two possible paths at least
-  
-  > And: Create a flow without protected path
+  > Given: A simple flow
   
   > And: Cookies are created by flow
   
@@ -2255,6 +3614,8 @@ Main and protected paths can't use the same link.
   > And: No rule discrepancies on every switch of the flow on the main path
   
   > And: No rule discrepancies on every switch of the flow on the protected path)
+  
+  > And: The flow allows traffic(on the main path)
   
   > When: Swap flow paths
   
@@ -2275,6 +3636,8 @@ Main and protected paths can't use the same link.
   > And: No rule discrepancies on every switch of the flow on the main path
   
   > And: No rule discrepancies on every switch of the flow on the protected path)
+  
+  > And: The flow allows traffic(on the protected path)
   
   > And: Cleanup: revert system to original state
   
@@ -2304,13 +3667,13 @@ Main and protected paths can't use the same link.
   
   > And: All alternative paths are unavailable (bring ports down on the source switch)
   
-  > When: Break ISL on a protected path (bring port down) for changing the flow state to DOWN
+  > When: Break ISL on a protected path (bring port down) for changing the flow state to DEGRADED
+  
+  > Then: Flow state is changed to DEGRADED
+  
+  > When: Break ISL on the main path (bring port down) for changing the flow state to DOWN
   
   > Then: Flow state is changed to DOWN
-  
-  > When: Break ISL on the main path (bring port down)
-  
-  > Then: Flow state is still DOWN
   
   > When: Try to swap paths when main/protected paths are not available
   
@@ -2318,7 +3681,7 @@ Main and protected paths can't use the same link.
   
   > When: Restore ISL for the main path only
   
-  > Then: Flow state is still DOWN
+  > Then: Flow state is still DEGRADED
   
   > When: Try to swap paths when the main path is available and the protected path is not available
   
@@ -2330,7 +3693,27 @@ Main and protected paths can't use the same link.
   
   > And: Cleanup: Restore topology, delete flows and reset costs
   
-* A metered flow is DOWN when protected and alternative paths are not available
+* System doesn't reroute main flow path when protected path is broken and new alt path is available(altPath is more preferable than mainPath)
+  
+  > Given: Two active neighboring switches with three diverse paths at least
+  
+  > And: A flow with protected path
+  
+  > And: All alternative paths are unavailable (bring ports down on the source switch)
+  
+  > And: ISL on a protected path is broken(bring port down) for changing the flow state to DEGRADED
+  
+  > When: Make the current path less preferable than alternative path
+  
+  > And: Make alternative path available(bring port up on the source switch)
+  
+  > Then: Flow state is changed to UP
+  
+  > And: Protected path is recalculated only
+  
+  > And: Cleanup: Restore topology, delete flow and reset costs
+  
+* A metered flow is DEGRADED when protected and alternative paths are not available
   
   > Given: Two active neighboring switches with two not overlapping paths at least
   
@@ -2338,7 +3721,7 @@ Main and protected paths can't use the same link.
   
   > When: All alternative paths are unavailable (bring ports down on the source switch and on the protected path)
   
-  > Then: Flow status is DOWN
+  > Then: Flow status is DEGRADED
   
   > When: Update flow: disable protected path(allocateProtectedPath=false)
   
@@ -2346,7 +3729,7 @@ Main and protected paths can't use the same link.
   
   > And: Cleanup: Restore topology, delete flow and reset costs
   
-* An unmetered flow is DOWN when protected and alternative paths are not available
+* An unmetered flow is DEGRADED when protected and alternative paths are not available
   
   > Given: Two active neighboring switches with two not overlapping paths at least
   
@@ -2354,18 +3737,111 @@ Main and protected paths can't use the same link.
   
   > When: All alternative paths are unavailable (bring ports down on the source switch and on the protected path)
   
-  > Then: Flow status is DOWN
+  > Then: Flow status is DEGRADED
   
   > When: Update flow: disable protected path(allocateProtectedPath=false)
   
   > Then: Flow status is UP
   
   > And: Cleanup: Restore topology, delete flow and reset costs
+  
+* System doesn't allow to enable the pinned flag on a protected flow
+  
+  > Given: A protected flow
+  
+  > When: Update flow: enable the pinned flag(pinned=true)
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Delete the flow
+  
+#### VxlanFlow
+This spec checks basic functionality(simple flow(rules, ping, traffic, validate), pinned flow,
+flow with protected path, default flow) for a flow with VXLAN encapsulation.
+
+NOTE: A flow with the 'VXLAN' encapsulation is supported on a Noviflow switches.
+So, flow can be created on a Noviflow(src/dst/transit) switches only.
+
+* Able to CRUD a metered pinned flow with 'VXLAN' encapsulation
+  
+  > When: Create a flow
+  
+  > Then: Flow is created
+  
+  > When: Update the flow (pinned=false)
+  
+  > Then: The pinned option is disabled
+  
+  > And: Cleanup: Delete the flow
+  
+* Able to CRUD a vxlan flow with protected path
+  
+  > Given: Two active Noviflow switches with two available path at least
+  
+  > When: Create a flow with protected path
+  
+  > Then: Flow is created with protected path
+  
+  > And: Rules for main and protected paths are created
+  
+  > When: Update flow: disable protected path(allocateProtectedPath=false)
+  
+  > Then: Protected path is disabled
+  
+  > And: Rules for protected path are deleted
+  
+  > And: Cleanup: Delete the flow and reset costs
+  
+* System allows tagged traffic via default flow(0<->0) with 'VXLAN' encapsulation
+  
+  > Given: Noviflow switches
+  
+  > When: Create a default flow
+  
+  > Then: System allows tagged traffic on the default flow
+  
+  > And: Cleanup: Delete the flow
+  
+* System doesn't allow to create a flow with 'VXLAN' encapsulation on a non-noviflow switches
+  
+  > Given: ----
+  
+  > When: Try to create a flow
+  
+  > Then: Human readable error is returned
+  
+* System doesn't allow to create a vxlan flow when transit switch is not Noviflow
+  
+  > Given: ----
+  
+  > When: Try to create a flow
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Reset costs
+  
+* System doesn't allow to create a vxlan flow when dst switch is not Noviflow
+  
+  > Given: Noviflow and non-Noviflow switches
+  
+  > When: Try to create a flow
+  
+  > Then: Human readable error is returned
+  
+* System doesn't allow to enable a flow with 'VXLAN' encapsulation on a non-noviflow switch
+  
+  > Given: A flow with 'TRANSIT_VLAN' encapsulation
+  
+  > When: Try to change the encapsulation type to VXLAN
+  
+  > Then: Human readable error is returned
+  
+  > And: Cleanup: Delete the flow
   
 #### IntentionalReroute
 Verify that on-demand reroute operations are performed accurately.
 
-* Should not be able to reroute to a path with not enough bandwidth available
+* Not able to reroute to a path with not enough bandwidth available
   
   > Given: A flow with alternate paths available
   
@@ -2379,7 +3855,7 @@ Verify that on-demand reroute operations are performed accurately.
   
   > And: Remove the flow, restore the bandwidth on ISLs, reset costs
   
-* Should be able to reroute to a better path if it has enough bandwidth
+* Able to reroute to a better path if it has enough bandwidth
   
   > Given: A flow with alternate paths available
   
@@ -2409,7 +3885,7 @@ Verify that on-demand reroute operations are performed accurately.
   
   > And: Remove the flow
   
-* Should be able to reroute to a path with not enough bandwidth available in case ignoreBandwidth=true
+* Able to reroute to a path with not enough bandwidth available in case ignoreBandwidth=true
   
   > Given: A flow with alternate paths available
   
@@ -2424,6 +3900,20 @@ Verify that on-demand reroute operations are performed accurately.
   > And: Available bandwidth was not changed while rerouting due to ignoreBandwidth=true
   
   > And: Remove the flow, restore the bandwidth on ISLs, reset costs
+  
+* Intentional flow reroute with VXLAN encapsulation is not causing any packet loss
+  
+  > Given: A vxlan flow
+  
+  > When: Start traffic examination
+  
+  > And: While traffic flow is active, request a flow reroute
+  
+  > Then: Flow is rerouted
+  
+  > And: Traffic examination result shows acceptable packet loss percentage
+  
+  > And: Remove the flow
   
 #### FeatureToggles
 Feature Toggles is a special lever that allows to turn on/off certain Kilda features. For example, we can disable
@@ -2506,11 +3996,11 @@ Verify that basic stats logging happens.
   
   > Expect: At least 1 result in the past 2 minutes
   
-* Stats are being logged for metric:kilda.isl.latency, tags:[src_switch:SW0000000000000002]
+* Stats are being logged for metric:kilda.isl.rtt, tags:[src_switch:SW0000000000000002]
   
   > Expect: At least 1 result in the past 2 minutes
   
-* Stats are being logged for metric:kilda.isl.latency, tags:[dst_switch:SW0000000000000002]
+* Stats are being logged for metric:kilda.isl.rtt, tags:[dst_switch:SW0000000000000002]
   
   > Expect: At least 1 result in the past 2 minutes
   
@@ -2525,18 +4015,6 @@ Verify that basic stats logging happens.
 * Stats are being logged for metric:kilda.switch.flow.system.bits, tags:[cookieHex:0x8000000000000002]
   
   > Expect: At least 1 result in the past 2 minutes
-  
-* Stats are being logged for metric:kilda.switch.flow.system.meter.packets, tags:[cookieHex:0x8000000000000002]
-  
-  > Expect: At least 1 result in the past 10 minutes
-  
-* Stats are being logged for metric:kilda.switch.flow.system.meter.bytes, tags:[cookieHex:0x8000000000000002]
-  
-  > Expect: At least 1 result in the past 10 minutes
-  
-* Stats are being logged for metric:kilda.switch.flow.system.meter.bits, tags:[cookieHex:0x8000000000000002]
-  
-  > Expect: At least 1 result in the past 10 minutes
   
 #### SimulateStats
 In this spec we'll try to simulate certain stats entries by pushing them directly to Kafka and then checking that
@@ -2653,6 +4131,18 @@ they are correctly processed and saved to Otsdb.
   > And: Cost on link props is not increased as well
   
   > And: Add a-switch rules to restore connection
+  
+* ISL cost is NOT increased due to deactivating/activating switch
+  
+  > Given: A switch
+  
+  > And: Cost of related ISLs
+  
+  > When: Deactivate the switch
+  
+  > And: Activate the switch
+  
+  > Then: ISL cost is not increased
   
 #### LinkMaintenance
 
@@ -2786,43 +4276,43 @@ they are correctly processed and saved to Otsdb.
   
   > Then: The related ISL is discovered again
   
-* Unable to get flows for NOT existing link (src_switch doesn't exist) 
+* Unable to get flows for NOT existing link (src_switch doesn't exist)
   
   > When: Get flows for NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to get flows for NOT existing link (src_port doesn't exist) 
+* Unable to get flows for NOT existing link (src_port doesn't exist)
   
   > When: Get flows for NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to get flows for NOT existing link (dst_switch doesn't exist) 
+* Unable to get flows for NOT existing link (dst_switch doesn't exist)
   
   > When: Get flows for NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to get flows for NOT existing link (dst_port doesn't exist) 
+* Unable to get flows for NOT existing link (dst_port doesn't exist)
   
   > When: Get flows for NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to get flows with specifying invalid query parameters (src_port is invalid) 
+* Unable to get flows with specifying invalid query parameters (src_port is invalid)
   
   > When: Get flows with specifying invalid src_port
   
   > Then: An error is received (400 code)
   
-* Unable to get flows with specifying invalid query parameters (dst_port is invalid) 
+* Unable to get flows with specifying invalid query parameters (dst_port is invalid)
   
   > When: Get flows with specifying invalid dst_port
   
   > Then: An error is received (400 code)
   
-* Unable to get flows with specifying invalid query parameters (src_port & dst_port is invalid) 
+* Unable to get flows with specifying invalid query parameters (src_port & dst_port is invalid)
   
   > When: Get flows with specifying invalid src_port & dst_port
   
@@ -2892,18 +4382,6 @@ they are correctly processed and saved to Otsdb.
   
   > Then: The link is rediscovered in both directions
   
-* Able to delete an inactive bfd link and re-discover it back afterwards
-  
-  > Given: An inactive link
-  
-  > When: Try to delete the link
-  
-  > Then: The link is actually deleted
-  
-  > When: Removed link becomes active again (port brought UP)
-  
-  > Then: The link is rediscovered in both directions
-  
 * Reroute all flows going through a particular link
   
   > Given: Two active not neighboring switches with two possible paths at least
@@ -2922,43 +4400,43 @@ they are correctly processed and saved to Otsdb.
   
   > And: Delete flows and delete link props
   
-* Unable to reroute flows with specifying NOT existing link (src_switch doesn't exist) 
+* Unable to reroute flows with specifying NOT existing link (src_switch doesn't exist)
   
   > When: Reroute flows with specifying NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to reroute flows with specifying NOT existing link (src_port doesn't exist) 
+* Unable to reroute flows with specifying NOT existing link (src_port doesn't exist)
   
   > When: Reroute flows with specifying NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to reroute flows with specifying NOT existing link (dst_switch doesn't exist) 
+* Unable to reroute flows with specifying NOT existing link (dst_switch doesn't exist)
   
   > When: Reroute flows with specifying NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to reroute flows with specifying NOT existing link (dst_port doesn't exist) 
+* Unable to reroute flows with specifying NOT existing link (dst_port doesn't exist)
   
   > When: Reroute flows with specifying NOT existing link
   
   > Then: An error is received (404 code)
   
-* Unable to reroute flows with specifying invalid query parameters (src_port is invalid) 
+* Unable to reroute flows with specifying invalid query parameters (src_port is invalid)
   
   > When: Reroute flows with specifying invalid src_port
   
   > Then: An error is received (400 code)
   
-* Unable to reroute flows with specifying invalid query parameters (dst_port is invalid) 
+* Unable to reroute flows with specifying invalid query parameters (dst_port is invalid)
   
   > When: Reroute flows with specifying invalid dst_port
   
   > Then: An error is received (400 code)
   
-* Unable to reroute flows with specifying invalid query parameters (src_port & dst_port is invalid) 
+* Unable to reroute flows with specifying invalid query parameters (src_port & dst_port is invalid)
   
   > When: Reroute flows with specifying invalid src_port & dst_port
   
@@ -3018,51 +4496,51 @@ they are correctly processed and saved to Otsdb.
   
   > Then: The corresponding list of links is returned
   
-* Get links with specifying NOT existing query parameters (src_switch doesn't exist) 
+* Get links with specifying NOT existing query parameters (src_switch doesn't exist)
   
   > When: Get links with specifying NOT existing query parameters
   
   > Then: An empty list of links is returned
   
-* Get links with specifying NOT existing query parameters (src_port doesn't exist) 
+* Get links with specifying NOT existing query parameters (src_port doesn't exist)
   
   > When: Get links with specifying NOT existing query parameters
   
   > Then: An empty list of links is returned
   
-* Get links with specifying NOT existing query parameters (dst_switch doesn't exist) 
+* Get links with specifying NOT existing query parameters (dst_switch doesn't exist)
   
   > When: Get links with specifying NOT existing query parameters
   
   > Then: An empty list of links is returned
   
-* Get links with specifying NOT existing query parameters (dst_port doesn't exist) 
+* Get links with specifying NOT existing query parameters (dst_port doesn't exist)
   
   > When: Get links with specifying NOT existing query parameters
   
   > Then: An empty list of links is returned
   
-* Unable to get links with specifying invalid query parameters (src_port is invalid) 
+* Unable to get links with specifying invalid query parameters (src_port is invalid)
   
   > When: Get links with specifying invalid src_port
   
   > Then: An error is received (400 code)
   
-* Unable to get links with specifying invalid query parameters (dst_port is invalid) 
+* Unable to get links with specifying invalid query parameters (dst_port is invalid)
   
   > When: Get links with specifying invalid dst_port
   
   > Then: An error is received (400 code)
   
-* Unable to get links with specifying invalid query parameters (src_port & dst_port is invalid) 
+* Unable to get links with specifying invalid query parameters (src_port & dst_port is invalid)
   
   > When: Get links with specifying invalid src_port & dst_port
   
   > Then: An error is received (400 code)
   
-* Isl is able to properly fail when both src and dst switches suddenly disconnect
+* ISL is able to properly fail when both src and dst switches suddenly disconnect
   
-  > Given: An ISL under test
+  > Given: An active ISL
   
   > When: Source and destination switches of the ISL suddenly disconnect
   
@@ -3070,17 +4548,97 @@ they are correctly processed and saved to Otsdb.
   
   > And: Restore broken switches and revive ISL
   
+* Able to update max bandwidth for a link
+  
+  > Given: An active ISL
+  
+  > When: Create a flow going through this ISL
+  
+  > And: Update max bandwidth for the link
+  
+  > Then: Max bandwidth is really updated and available bandwidth is also recalculated
+  
+  > And: The corresponding link props are created
+  
+  > When: Update max bandwidth to a value lesser than max bandwidth of the created flow
+  
+  > Then: An error is received (400 code)
+  
+  > When: Update max bandwidth to the value equal to max bandwidth of the created flow
+  
+  > Then: Max bandwidth is really updated and available bandwidth is also recalculated
+  
+  > And: Link props are also updated
+  
+  > When: Update max bandwidth to the initial value
+  
+  > Then: Max bandwidth is really updated and available bandwidth is also recalculated
+  
+  > And: Link props are also updated
+  
+  > When: Delete link props
+  
+  > Then: Max bandwidth and available bandwidth are not changed
+  
+  > And: Delete the flow
+  
+* Unable to update max bandwidth with specifying invalid query parameters (src_port is invalid)
+  
+  > When: Update max bandwidth with specifying invalid src_port
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth with specifying invalid query parameters (dst_port is invalid)
+  
+  > When: Update max bandwidth with specifying invalid dst_port
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth with specifying invalid query parameters (src_port & dst_port is invalid)
+  
+  > When: Update max bandwidth with specifying invalid src_port & dst_port
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth without full specifying a particular link (src_switch is missing)
+  
+  > When: Update max bandwidth without specifying src_switch
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth without full specifying a particular link (src_port is missing)
+  
+  > When: Update max bandwidth without specifying src_port
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth without full specifying a particular link (dst_switch is missing)
+  
+  > When: Update max bandwidth without specifying dst_switch
+  
+  > Then: An error is received (400 code)
+  
+* Unable to update max bandwidth without full specifying a particular link (dst_port is missing)
+  
+  > When: Update max bandwidth without specifying dst_port
+  
+  > Then: An error is received (400 code)
+  
 #### LinkProperties
 
 * Empty list is returned if there are no properties
   
   > Expect: Get link properties is empty for no properties
   
-* Valid error response is returned when sending invalid char in link props key
+* Link props are created with empty values when sending not a valid link props key
   
   > When: Send link property request with invalid character
   
-  > Then: Response states that operation failed
+  > Then: Response states that operation succeeded
+  
+  > And: Link props are created but with empty values
+  
+  > And: Delete created link props
   
 * Unable to create link property with invalid switchId format
   
@@ -3088,7 +4646,13 @@ they are correctly processed and saved to Otsdb.
   
   > Then: Response with error is received
   
-* Unable to create link property with non-numeric values
+* Unable to create link property with non-numeric value for cost
+  
+  > When: Try creating link property with non-numeric values
+  
+  > Then: Response with error is received
+  
+* Unable to create link property with non-numeric value for max_bandwidth
   
   > When: Try creating link property with non-numeric values
   
@@ -3106,7 +4670,19 @@ they are correctly processed and saved to Otsdb.
   
   > Then: Returned props list match expected
   
-* Searching for link props with dst switch and dst port
+* Searching for link props with dst switch and dst port (single result)
+  
+  > When: Get link properties with search query
+  
+  > Then: Returned props list match expected
+  
+* Searching for link props with dst switch and dst port (multiple results)
+  
+  > When: Get link properties with search query
+  
+  > Then: Returned props list match expected
+  
+* Searching for link props with src switch and src port (no results)
   
   > When: Get link properties with search query
   
@@ -3118,7 +4694,7 @@ they are correctly processed and saved to Otsdb.
   
   > Then: Returned props list match expected
   
-* Searching for link props with src and dst switch
+* Searching for link props with src and dst switch (different switches)
   
   > When: Get link properties with search query
   
@@ -3136,61 +4712,120 @@ they are correctly processed and saved to Otsdb.
   
   > Then: Returned props list match expected
   
-* Searching for link props with src and dst port (same port)
-  
-  > When: Get link properties with search query
-  
-  > Then: Returned props list match expected
-  
 * Searching for link props with full match
   
   > When: Get link properties with search query
   
   > Then: Returned props list match expected
   
-* Updating costs via link props actually updates costs on ISLs
+* Updating cost and max bandwidth via link props actually updates cost and max bandwidth on ISLs
   
-  > Given: An ISL
+  > Given: An active ISL
   
-  > When: Update cost on ISL via link props
+  > When: Create link props of ISL to update cost and max bandwidth on the forward and reverse directions
   
-  > Then: Cost on ISL is really updated
+  > Then: Cost on forward and reverse ISLs is really updated
   
-  > And: Cost on reverse ISL is not changed
+  > And: Max bandwidth on forward and reverse ISLs is really updated as well
+  
+  > When: Update link props on the forward direction of ISL to update cost one more time
+  
+  > Then: Forward and reverse directions of the link props are really updated
+  
+  > And: Cost on forward and reverse ISLs is really updated
   
   > When: Delete link props
   
-  > Then: Cost on ISL is changed to the default value
+  > Then: Cost on ISLs is changed to the default value
   
-* Newly discovered link gets cost from link props
+  > And: Max bandwidth on forward and reverse ISLs is changed to the initial value as well
   
-  > Given: An active link
+* Newly discovered link gets cost and max bandwidth from link props
+  
+  > Given: An active ISL
   
   > And: Bring port down on the source switch
   
   > And: Delete the link
   
-  > And: Set cost on the deleted link via link props
+  > And: Set cost and max bandwidth on the deleted link via link props
   
   > When: Bring port up on the source switch to discover the deleted link
   
   > Then: The discovered link gets cost from link props
   
+  > And: The discovered link gets max bandwidth from link props as well
+  
   > And: Delete link props
   
 #### Bfd
+BFD stands for Bidirectional Forwarding Detection. For now tested only on Noviflow switches. 
+Main purpose is to detect ISL failure on switch level, which should be times faster than a regular 
+controller-involved discovery mechanism
 
-* Interruption in BFD connection instantly leads to ISL failure
+* Able to create a valid BFD session between two Noviflow switches
   
-  > Given: An ISL through a-switch with a BFD session up
+  > Given: An a-switch ISL between two Noviflow switches
+  
+  > When: Create a BFD session on the ISL
+  
+  > Then: Response reports successful installation of the session
   
   > When: Interrupt ISL connection by breaking rule on a-switch
   
-  > Then: ISL immediately gets FAILED
+  > Then: ISL immediately gets failed
+  
+  > And: Cost of ISL is unchanged
   
   > When: Restore connection
   
   > Then: ISL is rediscovered
+  
+  > When: Remove existing BFD session
+  
+  > Then: Response reports successful deletion of the session
+  
+  > When: Interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL does not get failed immediately
+  
+  > And: ISL fails after discovery timeout
+  
+  > And: Cleanup: restore broken ISL
+  
+* Reacting on BFD events can be turned on/off by a feature toggle
+  
+  > Given: An a-switch ISL between two Noviflow switches with BFD enabled
+  
+  > When: Set BFD toggle to 'off' state
+  
+  > And: Interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL does not get FAILED immediately
+  
+  > And: ISL fails after discovery timeout
+  
+  > When: Set BFD toggle back to 'on' state and restore the ISL
+  
+  > And: Again interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL immediately gets failed
+  
+  > And: Cleanup: restore ISL and remove BFD session
+  
+* Deleting a failed BFD link also removes the BFD session from it
+  
+  > Given: An inactive a-switch link with BFD session
+  
+  > When: Delete the link
+  
+  > And: Discover the removed link again
+  
+  > Then: Discovered link shows no bfd session
+  
+  > And: Acts like there is no BFD session (fails only after discovery timeout)
+  
+  > And: Cleanup: restore ISL
   
 #### IslReplug
 Verify scenarios around replugging ISLs between different switches/ports.
@@ -3282,6 +4917,20 @@ This specification ensures that all logging facilities are up and running after 
   
   > And: Storm should log these actions within 30 seconds
   
+#### DefaultRulesValidation
+This test suite checks the switch validate and rule validate features regarding default rules.
+System should be able to detect missing, misconfigured, proper and excess default rules.
+The real-life usecase is that we should properly detect and distinguish 'duplicate' default rules with the same cookie
+but different match/priority/etc.
+
+* Switch and rule validation can properly detect default rules to 'proper' section (ofsw2)
+  
+  > Given: Clean switch without customer flows
+  
+  > Expect: Switch validation shows all expected default rules in 'proper' section
+  
+  > And: Rule validation shows all expected default rules in 'proper' section
+  
 #### Switches
 
 * System is able to return a list of all switches
@@ -3299,6 +4948,66 @@ This specification ensures that all logging facilities are up and running after 
   > When: Request info about non-existing switch from Northbound
   
   > Then: Not Found error is returned
+  
+* Systems allows to get a flow that goes through a switch
+  
+  > Given: Two active not neighboring switches with two diverse paths at least
+  
+  > And: A protected flow
+  
+  > And: A single switch flow
+  
+  > When: Get all flows going through the involved switches
+  
+  > Then: The created flows are in the response list from the src switch
+  
+  > And: Only the protectedFlow is in the response list from the involved switch(except the src switch)
+  
+  > When: Get all flows going through the src switch based on the port of the main path
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: Get all flows going through the src switch based on the port of the protected path
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: Get all flows going through the src switch based on the dstPort of the single switch flow
+  
+  > Then: Only the single switch flow is in the response list
+  
+  > When: Get all flows going through the dst switch based on the dstPort of the protected flow
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: All alternative paths are unavailable (bring ports down on the srcSwitch)
+  
+  > And: Get all flows going through the src switch
+  
+  > Then: The created flows are in the response list
+  
+  > And: Cleanup: Delete the flows
+  
+* Informative error is returned when requesting all flows going through non-existing switch
+  
+  > When: Get all flows going through non-existing switch
+  
+  > Then: Human readable error is returned
+  
+* Systems allows to get all flows that goes through a DEACTIVATED switch
+  
+  > Given: Two active not neighboring switches
+  
+  > And: A simple flow
+  
+  > And: A single switch flow
+  
+  > When: Deactivate the src switch
+  
+  > And: Get all flows going through the deactivated src switch
+  
+  > Then: The created flows are in the response list from the deactivated src switch
+  
+  > And: Cleanup: Revive the src switch and delete the flows
   
 #### SwitchMaintenance
 
@@ -3511,22 +5220,76 @@ change status from UP to DOWN only after 'antiflap.min' in case of a single-time
   
   > And: Cleanup: restore the switch, ISLs and reset costs
   
-#### SwitchRules
+#### SwitchSync
+
+* Able to synchronize switch without any rule and meter discrepancies (removeExcess=false)
+  
+  > Given: An active switch
+  
+  > When: Synchronize the switch that doesn't have any rule and meter discrepancies
+  
+  > Then: Operation is successful
+  
+* Able to synchronize switch without any rule and meter discrepancies (removeExcess=true)
+  
+  > Given: An active switch
+  
+  > When: Synchronize the switch that doesn't have any rule and meter discrepancies
+  
+  > Then: Operation is successful
+  
+* Able to synchronize switch (install missing rules and meters)
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > And: Reproduce situation when switches have missing rules and meters
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > And: Switch validation doesn't complain about missing rules and meters
+  
+  > And: Delete the flow
+  
+* Able to synchronize switch (delete excess rules and meters)
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > And: Reproduce situation when switches have excess rules and meters
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
+  
+  > And: Delete the flow
+  
+* Able to synchronize switch with 'vxlan' rule(install missing rules and meters)
+  
+  > Given: Two active Noviflow switches
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Reproduce situation when switches have missing rules and meters
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > And: Switch validation doesn't complain about missing rules and meters
+  
+  > And: Delete the flow
+  
+#### FlowRules
 Verify how Kilda behaves with switch rules (either flow rules or default rules) under different 
 circumstances: e.g. persisting rules on newly connected switch, installing default rules on new switch etc.
 
-* Default rules are installed on an OF_13 switch(00:00:00:00:00:00:00:02)
-  
-  > Expect: Default rules are installed on the switch
-  
-* Default rules are installed when a new switch is connected
-  
-  > Given: A switch with no rules installed and not connected to the controller
-  
-  > When: Connect the switch to the controller
-  
-  > Then: Default rules are installed on the switch
-  
 * Pre-installed rules are not deleted from a new switch connected to the controller
   
   > Given: A switch with some rules installed (including default) and not connected to the controller
@@ -3536,54 +5299,6 @@ circumstances: e.g. persisting rules on newly connected switch, installing defau
   > Then: Previously installed rules are not deleted from the switch
   
   > And: Delete previously installed rules and meters on the srcSwitch
-  
-* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_DROP)
-  
-  > Given: A switch without any rules
-  
-  > When: Install rules on the switch
-  
-  > Then: The corresponding rules are really installed
-  
-  > And: Install missing default rules
-  
-* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_BROADCAST)
-  
-  > Given: A switch without any rules
-  
-  > When: Install rules on the switch
-  
-  > Then: The corresponding rules are really installed
-  
-  > And: Install missing default rules
-  
-* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_UNICAST)
-  
-  > Given: A switch without any rules
-  
-  > When: Install rules on the switch
-  
-  > Then: The corresponding rules are really installed
-  
-  > And: Install missing default rules
-  
-* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_BFD_CATCH)
-  
-  > Given: A switch without any rules
-  
-  > When: Install rules on the switch
-  
-  > Then: The corresponding rules are really installed
-  
-  > And: Install missing default rules
-  
-* Able to install default rules on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_DEFAULTS)
-  
-  > Given: A switch without any rules
-  
-  > When: Install rules on the switch
-  
-  > Then: The corresponding rules are really installed
   
 * Able to delete rules from a switch (delete-action=DROP_ALL)
   
@@ -3672,38 +5387,6 @@ circumstances: e.g. persisting rules on newly connected switch, installing defau
   > And: Rest switches are not affected by deleting the rule on the srcSwitch
   
   > And: Cleanup: delete the flow
-  
-* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_DROP)
-  
-  > When: Delete rules from the switch
-  
-  > Then: The corresponding rules are really deleted
-  
-  > And: Install default rules back
-  
-* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_BROADCAST)
-  
-  > When: Delete rules from the switch
-  
-  > Then: The corresponding rules are really deleted
-  
-  > And: Install default rules back
-  
-* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_UNICAST)
-  
-  > When: Delete rules from the switch
-  
-  > Then: The corresponding rules are really deleted
-  
-  > And: Install default rules back
-  
-* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_VERIFICATION_LOOP)
-  
-  > When: Delete rules from the switch
-  
-  > Then: The corresponding rules are really deleted
-  
-  > And: Install default rules back
   
 * Able to delete switch rules by cookie
   
@@ -3825,25 +5508,9 @@ circumstances: e.g. persisting rules on newly connected switch, installing defau
   
   > And: Delete the flow
   
-* Able to synchronize rules for a flow on a switch (install missing rules)
+* Able to synchronize rules for a flow on different switches (install missing rules)
   
-  > Given: Two active not neighboring switches
-  
-  > And: Create a transit-switch flow going through these switches
-  
-  > And: Reproduce situation when switches have missing rules by deleting flow rules from them
-  
-  > When: Synchronize rules on switches
-  
-  > Then: The corresponding rules are installed on switches
-  
-  > And: No missing rules were found after rules validation
-  
-  > And: Delete the flow
-  
-* Able to synchronize rules for an unmetered flow on a switch (install missing rules)
-  
-  > Given: Two active not neighboring switches
+  > Given: Two active not neighboring switches with the longest available path
   
   > And: Create a transit-switch flow going through these switches
   
@@ -3855,7 +5522,23 @@ circumstances: e.g. persisting rules on newly connected switch, installing defau
   
   > And: No missing rules were found after rules validation
   
-  > And: Delete the flow
+  > And: Cleanup: delete the flow and reset costs
+  
+* Able to synchronize rules for an unmetered flow on different switches (install missing rules)
+  
+  > Given: Two active not neighboring switches with the longest available path
+  
+  > And: Create a transit-switch flow going through these switches
+  
+  > And: Reproduce situation when switches have missing rules by deleting flow rules from them
+  
+  > When: Synchronize rules on switches
+  
+  > Then: The corresponding rules are installed on switches
+  
+  > And: No missing rules were found after rules validation
+  
+  > And: Cleanup: delete the flow and reset costs
   
 * Unable to synchronize rules on a non-existent switch
   
@@ -3903,6 +5586,144 @@ circumstances: e.g. persisting rules on newly connected switch, installing defau
   
   > And: Revive the ISL back (bring switch port up), delete the flow and reset costs
   
+* Able to synchronize rules for a flow with VXLAN encapsulation
+  
+  > Given: Two active Noviflow switches
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Reproduce situation when switches have missing rules by deleting flow rules from them
+  
+  > When: Synchronize rules on switches
+  
+  > Then: The corresponding rules are installed on switches
+  
+  > And: No missing rules were found after rules validation
+  
+  > And: Cleanup: delete the flow and reset costs
+  
+#### DefaultRules
+
+* Default rules are installed on an OF_13 switch(00:00:00:00:00:00:00:02)
+  
+  > Expect: Default rules are installed on the switch
+  
+* Default rules are installed when a new switch is connected
+  
+  > Given: A switch with no rules installed and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Default rules are installed on the switch
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_DROP)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_BROADCAST)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_UNICAST)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_BFD_CATCH)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_ROUND_TRIP_LATENCY)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rule on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_UNICAST_VXLAN)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+  > And: Install missing default rules
+  
+* Able to install default rules on an OF_13 switch(00:00:00:00:00:00:00:02, install-action=INSTALL_DEFAULTS)
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_DROP)
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+  > And: Install default rules back
+  
+* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_BROADCAST)
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+  > And: Install default rules back
+  
+* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_UNICAST)
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+  > And: Install default rules back
+  
+* Able to delete default rule from an OF_13 switch (00:00:00:00:00:00:00:02, delete-action=REMOVE_VERIFICATION_LOOP)
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+  > And: Install default rules back
+  
 #### Meters
 The test suite checks if traffic meters, including default, are set and deleted in a correct way.
 Note that many tests are bind to meter implementations of certain hardware manufacturers.
@@ -3919,9 +5740,9 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Check if no excessive meters are installed on the switch
   
-* Able to delete a meter from a non-Centec switch
+* Able to delete a meter from a Noviflow switch
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
   
   > When: A flow is created and its meter is deleted
   
@@ -3931,13 +5752,37 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Check if no excessive meters are installed on the switch
   
-* Unable to delete a meter with invalid ID=-1 on a non-Centec switch
+* Able to delete a meter from a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: A flow is created and its meter is deleted
+  
+  > Then: Delete operation should be successful
+  
+  > And: Delete the flow
+  
+  > And: Check if no excessive meters are installed on the switch
+  
+* Able to delete a meter from a OVS switch
+  
+  > Given: Select a OVS switch and retrieve default meters
+  
+  > When: A flow is created and its meter is deleted
+  
+  > Then: Delete operation should be successful
+  
+  > And: Delete the flow
+  
+  > And: Check if no excessive meters are installed on the switch
+  
+* Unable to delete a meter with invalid ID=-1 on a Noviflow switch
   
   > When: Try to delete meter with invalid ID
   
   > Then: Got BadRequest because meter ID is invalid
   
-* Unable to delete a meter with invalid ID=0 on a non-Centec switch
+* Unable to delete a meter with invalid ID=0 on a Noviflow switch
   
   > When: Try to delete meter with invalid ID
   
@@ -3955,17 +5800,29 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Then: Got BadRequest because meter ID is invalid
   
-* Default meters should express bandwidth in kbps re-calculated from pktps on Centec switches
+* Unable to delete a meter with invalid ID=-1 on a Noviflow(Wb5164) switch
   
-  > Given: Collect all Centec switches
+  > When: Try to delete meter with invalid ID
   
-  > Expect: Only the default meters should be present on each switch
+  > Then: Got BadRequest because meter ID is invalid
   
-* Default meters should express bandwidth in pktps on non-Centec switches
+* Unable to delete a meter with invalid ID=0 on a Noviflow(Wb5164) switch
   
-  > Given: All Openflow 1.3 compatible non-Centec switches
+  > When: Try to delete meter with invalid ID
   
-  > Expect: Only the default meters should be present on each switch
+  > Then: Got BadRequest because meter ID is invalid
+  
+* Unable to delete a meter with invalid ID=-1 on a OVS switch
+  
+  > When: Try to delete meter with invalid ID
+  
+  > Then: Got BadRequest because meter ID is invalid
+  
+* Unable to delete a meter with invalid ID=0 on a OVS switch
+  
+  > When: Try to delete meter with invalid ID
+  
+  > Then: Got BadRequest because meter ID is invalid
   
 * Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=false on a Centec switch
   
@@ -4007,9 +5864,9 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Then: New meters should disappear from the switch
   
-* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=false on a non-Centec switch
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=false on a Noviflow switch
   
-  > Given: A non-Centec switch with OpenFlow 1.3 support
+  > Given: A Noviflow switch with OpenFlow 1.3 support
   
   > When: Get default meters from the switch
   
@@ -4027,9 +5884,89 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Then: New meters should disappear from the switch
   
-* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=true on a non-Centec switch
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=true on a Noviflow switch
   
-  > Given: A non-Centec switch with OpenFlow 1.3 support
+  > Given: A Noviflow switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow
+  
+  > Then: New meters should appear after flow setup
+  
+  > And: All new meters should have KBPS, BURST and STATS flags installed
+  
+  > And: All new meters rate should be equal to flow's rate
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > When: Delete the flow
+  
+  > Then: New meters should disappear from the switch
+  
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=false on a Noviflow(Wb5164) switch
+  
+  > Given: A Noviflow(Wb5164) switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow
+  
+  > Then: New meters should appear after flow setup
+  
+  > And: All new meters should have KBPS, BURST and STATS flags installed
+  
+  > And: All new meters rate should be equal to flow's rate
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > When: Delete the flow
+  
+  > Then: New meters should disappear from the switch
+  
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=true on a Noviflow(Wb5164) switch
+  
+  > Given: A Noviflow(Wb5164) switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow
+  
+  > Then: New meters should appear after flow setup
+  
+  > And: All new meters should have KBPS, BURST and STATS flags installed
+  
+  > And: All new meters rate should be equal to flow's rate
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > When: Delete the flow
+  
+  > Then: New meters should disappear from the switch
+  
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=false on a OVS switch
+  
+  > Given: A OVS switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow
+  
+  > Then: New meters should appear after flow setup
+  
+  > And: All new meters should have KBPS, BURST and STATS flags installed
+  
+  > And: All new meters rate should be equal to flow's rate
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > When: Delete the flow
+  
+  > Then: New meters should disappear from the switch
+  
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=true on a OVS switch
+  
+  > Given: A OVS switch with OpenFlow 1.3 support
   
   > When: Get default meters from the switch
   
@@ -4059,9 +5996,33 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Delete the flow
   
-* Meters are not created when creating a single-switch flow with maximum_bandwidth=0 on a non-Centec switch
+* Meters are not created when creating a single-switch flow with maximum_bandwidth=0 on a Noviflow switch
   
-  > Given: A non-Centec switch with OpenFlow 1.3 support
+  > Given: A Noviflow switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow with maximum_bandwidth=0
+  
+  > Then: Ony default meters should be present on the switch and new meters should not appear after flow setup
+  
+  > And: Delete the flow
+  
+* Meters are not created when creating a single-switch flow with maximum_bandwidth=0 on a Noviflow(Wb5164) switch
+  
+  > Given: A Noviflow(Wb5164) switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow with maximum_bandwidth=0
+  
+  > Then: Ony default meters should be present on the switch and new meters should not appear after flow setup
+  
+  > And: Delete the flow
+  
+* Meters are not created when creating a single-switch flow with maximum_bandwidth=0 on a OVS switch
+  
+  > Given: A OVS switch with OpenFlow 1.3 support
   
   > When: Get default meters from the switch
   
@@ -4083,7 +6044,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Delete the flow
   
-* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (nonCentec-nonCentec flow)
+* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (Noviflow-Noviflow flow)
   
   > When: Create a flow between given switches
   
@@ -4095,7 +6056,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Delete the flow
   
-* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (Centec-nonCentec flow)
+* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (Centec-Noviflow flow)
   
   > When: Create a flow between given switches
   
@@ -4107,7 +6068,31 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 150 flow rate
+* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (Noviflow_Wb5164-Noviflow_Wb5164 flow)
+  
+  > When: Create a flow between given switches
+  
+  > Then: The source and destination switches have only one meter in the flow's ingress rule
+  
+  > And: The source and destination switches have no meters in the flow's egress rule
+  
+  > And: Intermediate switches don't have meters in flow rules at all
+  
+  > And: Delete the flow
+  
+* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (OVS-OVS flow)
+  
+  > When: Create a flow between given switches
+  
+  > Then: The source and destination switches have only one meter in the flow's ingress rule
+  
+  > And: The source and destination switches have no meters in the flow's egress rule
+  
+  > And: Intermediate switches don't have meters in flow rules at all
+  
+  > And: Delete the flow
+  
+* Meter burst size is correctly set on Noviflow switches for 150 flow rate
   
   > Given: A single-switch flow with 150 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4123,7 +6108,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 1000 flow rate
+* Meter burst size is correctly set on Noviflow switches for 1000 flow rate
   
   > Given: A single-switch flow with 1000 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4139,7 +6124,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 1024 flow rate
+* Meter burst size is correctly set on Noviflow switches for 1024 flow rate
   
   > Given: A single-switch flow with 1024 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4155,7 +6140,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 5120 flow rate
+* Meter burst size is correctly set on Noviflow switches for 5120 flow rate
   
   > Given: A single-switch flow with 5120 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4171,7 +6156,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 10240 flow rate
+* Meter burst size is correctly set on Noviflow switches for 10240 flow rate
   
   > Given: A single-switch flow with 10240 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4187,7 +6172,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 2480 flow rate
+* Meter burst size is correctly set on Noviflow switches for 2480 flow rate
   
   > Given: A single-switch flow with 2480 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4203,7 +6188,7 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Meter burst size is correctly set on non-Centec switches for 960000 flow rate
+* Meter burst size is correctly set on Noviflow switches for 960000 flow rate
   
   > Given: A single-switch flow with 960000 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
@@ -4219,25 +6204,25 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > Cleanup: Delete the flow
   
-* Flow burst should be correctly set on Centec switches in case of 975 kbps flow bandwidth
+* Meter burst size is correctly set on OVS switches for 150 flow rate
   
-  > Given: A single-switch flow with 975 kbps bandwidth is created on OpenFlow 1.3 compatible Centec switch
+  > Given: A single-switch flow with 150 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
-  > When: Update flow bandwidth to 975 kbps
+  > When: Update flow bandwidth to 150 kbps
   
   > Then: New meters should be installed on the switch
   
   > And: New meters rate should be equal to flow bandwidth
   
-  > And: New meters burst size should respect the min/max border value for Centec
+  > And: New meters burst size matches the expected value for given switch model
   
   > And: Switch validation shows no discrepancies in meters
   
   > Cleanup: Delete the flow
   
-* Flow burst should be correctly set on Centec switches in case of 1000 kbps flow bandwidth
+* Meter burst size is correctly set on OVS switches for 1000 flow rate
   
-  > Given: A single-switch flow with 1000 kbps bandwidth is created on OpenFlow 1.3 compatible Centec switch
+  > Given: A single-switch flow with 1000 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
   > When: Update flow bandwidth to 1000 kbps
   
@@ -4245,31 +6230,95 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: New meters rate should be equal to flow bandwidth
   
-  > And: New meters burst size should respect the min/max border value for Centec
+  > And: New meters burst size matches the expected value for given switch model
   
   > And: Switch validation shows no discrepancies in meters
   
   > Cleanup: Delete the flow
   
-* Flow burst should be correctly set on Centec switches in case of 30478 kbps flow bandwidth
+* Meter burst size is correctly set on OVS switches for 1024 flow rate
   
-  > Given: A single-switch flow with 30478 kbps bandwidth is created on OpenFlow 1.3 compatible Centec switch
+  > Given: A single-switch flow with 1024 kbps bandwidth is created on OpenFlow 1.3 compatible switch
   
-  > When: Update flow bandwidth to 30478 kbps
+  > When: Update flow bandwidth to 1024 kbps
   
   > Then: New meters should be installed on the switch
   
   > And: New meters rate should be equal to flow bandwidth
   
-  > And: New meters burst size should respect the min/max border value for Centec
+  > And: New meters burst size matches the expected value for given switch model
   
   > And: Switch validation shows no discrepancies in meters
   
   > Cleanup: Delete the flow
   
-* System allows to reset meter values to defaults without reinstalling rules for nonCentec-nonCentec flow
+* Meter burst size is correctly set on OVS switches for 5120 flow rate
   
-  > Given: Switches combination (nonCentec-nonCentec)
+  > Given: A single-switch flow with 5120 kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to 5120 kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > Cleanup: Delete the flow
+  
+* Meter burst size is correctly set on OVS switches for 10240 flow rate
+  
+  > Given: A single-switch flow with 10240 kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to 10240 kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > Cleanup: Delete the flow
+  
+* Meter burst size is correctly set on OVS switches for 2480 flow rate
+  
+  > Given: A single-switch flow with 2480 kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to 2480 kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > Cleanup: Delete the flow
+  
+* Meter burst size is correctly set on OVS switches for 960000 flow rate
+  
+  > Given: A single-switch flow with 960000 kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to 960000 kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > Cleanup: Delete the flow
+  
+* System allows to reset meter values to defaults without reinstalling rules for Noviflow-Noviflow flow
+  
+  > Given: Switches combination (Noviflow-Noviflow)
   
   > And: A flow with custom meter rate and burst, that differ from defaults
   
@@ -4303,9 +6352,27 @@ Note that many tests are bind to meter implementations of certain hardware manuf
   
   > And: Cleanup: delete flow
   
-* System allows to reset meter values to defaults without reinstalling rules for Centec-nonCentec flow
+* System allows to reset meter values to defaults without reinstalling rules for Centec-Noviflow flow
   
-  > Given: Switches combination (Centec-nonCentec)
+  > Given: Switches combination (Centec-Noviflow)
+  
+  > And: A flow with custom meter rate and burst, that differ from defaults
+  
+  > When: Ask system to reset meters for the flow
+  
+  > Then: Response contains correct info about new meter values
+  
+  > And: Non-default meter rate and burst are actually changed to expected values both on src and dst switch
+  
+  > And: Default meters are unchanged
+  
+  > And: Switch rules are unchanged
+  
+  > And: Cleanup: delete flow
+  
+* System allows to reset meter values to defaults without reinstalling rules for OVS-OVS flow
+  
+  > Given: Switches combination (OVS-OVS)
   
   > And: A flow with custom meter rate and burst, that differ from defaults
   
@@ -4357,9 +6424,45 @@ Description of fields:
   
   > Then: Check that the switch validate request returns empty sections
   
-* Switch validation is able to store correct information on a non-Centec switch in the 'proper' section
+* Switch validation is able to store correct information on a Noviflow switch in the 'proper' section
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Two meters are automatically created.
+  
+  > And: The correct info is stored in the 'proper' section
+  
+  > And: Created rules are stored in the 'proper' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to store correct information on a Noviflow(Wb5164) switch in the 'proper' section
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Two meters are automatically created.
+  
+  > And: The correct info is stored in the 'proper' section
+  
+  > And: Created rules are stored in the 'proper' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to store correct information on a OVS switch in the 'proper' section
+  
+  > Given: Select a OVS switch and retrieve default meters
   
   > When: Create a flow
   
@@ -4399,9 +6502,57 @@ Description of fields:
   
   > Then: Check that the switch validate request returns empty sections
   
-* Switch validation is able to detect meter info into the 'misconfigured' section on a non-Centec switch
+* Switch validation is able to detect meter info into the 'misconfigured' section on a Noviflow switch
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Change bandwidth for the created flow directly in DB
+  
+  > Then: Meters info is moved into the 'misconfigured' section
+  
+  > And: Reason is specified why meters are misconfigured
+  
+  > And: The rest fields are empty
+  
+  > And: Created rules are still stored in the 'proper' section
+  
+  > When: Restore correct bandwidth via DB
+  
+  > Then: Misconfigured meters are moved into the 'proper' section
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'misconfigured' section on a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Change bandwidth for the created flow directly in DB
+  
+  > Then: Meters info is moved into the 'misconfigured' section
+  
+  > And: Reason is specified why meters are misconfigured
+  
+  > And: The rest fields are empty
+  
+  > And: Created rules are still stored in the 'proper' section
+  
+  > When: Restore correct bandwidth via DB
+  
+  > Then: Misconfigured meters are moved into the 'proper' section
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'misconfigured' section on a OVS switch
+  
+  > Given: Select a OVS switch and retrieve default meters
   
   > When: Create a flow
   
@@ -4435,13 +6586,17 @@ Description of fields:
   
   > And: The rest fields are empty
   
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules and meters, then installs them
+  
   > When: Delete the flow
   
   > Then: Check that the switch validate request returns empty sections
   
-* Switch validation is able to detect meter info into the 'missing' section on a non-Centec switch
+* Switch validation is able to detect meter info into the 'missing' section on a Noviflow switch
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
   
   > When: Create a flow
   
@@ -4450,6 +6605,50 @@ Description of fields:
   > Then: Meters info/rules are moved into the 'missing' section
   
   > And: The rest fields are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'missing' section on a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Remove created meter
+  
+  > Then: Meters info/rules are moved into the 'missing' section
+  
+  > And: The rest fields are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'missing' section on a OVS switch
+  
+  > Given: Select a OVS switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Remove created meter
+  
+  > Then: Meters info/rules are moved into the 'missing' section
+  
+  > And: The rest fields are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules and meters, then installs them
   
   > When: Delete the flow
   
@@ -4477,9 +6676,53 @@ Description of fields:
   
   > Then: Check that the switch validate request returns empty sections
   
-* Switch validation is able to detect meter info into the 'excess' section on a non-Centec switch
+* Switch validation is able to detect meter info into the 'excess' section on a Noviflow switch
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Rules and meters are created
+  
+  > When: Update meterId for created flow directly via db
+  
+  > Then: Origin meters are moved into the 'excess' section
+  
+  > And: Updated meters are stored in the 'missing' section
+  
+  > And: Rules still exist in the 'proper' section
+  
+  > When: Delete the flow
+  
+  > And: Delete excess meters
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'excess' section on a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Rules and meters are created
+  
+  > When: Update meterId for created flow directly via db
+  
+  > Then: Origin meters are moved into the 'excess' section
+  
+  > And: Updated meters are stored in the 'missing' section
+  
+  > And: Rules still exist in the 'proper' section
+  
+  > When: Delete the flow
+  
+  > And: Delete excess meters
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'excess' section on a OVS switch
+  
+  > Given: Select a OVS switch and retrieve default meters
   
   > When: Create a flow
   
@@ -4511,13 +6754,17 @@ Description of fields:
   
   > And: The rest fields in the 'rule' section are empty
   
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules, then installs them
+  
   > When: Delete the flow
   
   > Then: Check that the switch validate request returns empty sections
   
-* Switch validation is able to detect rule info into the 'missing' section on a non-Centec switch
+* Switch validation is able to detect rule info into the 'missing' section on a Noviflow switch
   
-  > Given: Select a non-Centec switch and retrieve default meters
+  > Given: Select a Noviflow switch and retrieve default meters
   
   > When: Create a flow
   
@@ -4526,6 +6773,50 @@ Description of fields:
   > Then: Rule info is moved into the 'missing' section
   
   > And: The rest fields in the 'rule' section are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect rule info into the 'missing' section on a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Delete created rules
+  
+  > Then: Rule info is moved into the 'missing' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect rule info into the 'missing' section on a OVS switch
+  
+  > Given: Select a OVS switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Delete created rules
+  
+  > Then: Rule info is moved into the 'missing' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules, then installs them
   
   > When: Delete the flow
   
@@ -4541,13 +6832,17 @@ Description of fields:
   
   > And: System detects one meter as excess
   
-  > And: Cleanup: delete the excess rules
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
   
   > Cleanup: ----
   
-* Switch validation is able to detect rule info into the 'excess' section on a non-Centec switch
+* Switch validation is able to detect rule info into the 'excess' section on a Noviflow switch
   
-  > Given: Select a non-Centec switch and no meters/rules exist on a switch
+  > Given: Select a Noviflow switch and no meters/rules exist on a switch
   
   > When: Create excess rules directly via kafka
   
@@ -4555,17 +6850,57 @@ Description of fields:
   
   > And: System detects one meter as excess
   
-  > And: Cleanup: delete the excess rules
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
   
   > Cleanup: ----
   
-* Not able to get the switch validate info on a NOT supported switch
+* Switch validation is able to detect rule info into the 'excess' section on a Noviflow(Wb5164) switch
+  
+  > Given: Select a Noviflow(Wb5164) switch and no meters/rules exist on a switch
+  
+  > When: Create excess rules directly via kafka
+  
+  > Then: System detects created rules as excess rules
+  
+  > And: System detects one meter as excess
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
+  
+  > Cleanup: ----
+  
+* Switch validation is able to detect rule info into the 'excess' section on a OVS switch
+  
+  > Given: Select a OVS switch and no meters/rules exist on a switch
+  
+  > When: Create excess rules directly via kafka
+  
+  > Then: System detects created rules as excess rules
+  
+  > And: System detects one meter as excess
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
+  
+  > Cleanup: ----
+  
+* Able to get the switch validate info on a NOT supported switch
   
   > Given: Not supported switch
   
   > When: Try to invoke the switch validate request
   
-  > Then: Human readable error is returned
+  > Then: Response without meter section is returned
   
 #### SwitchFailures
 This spec verifies different situations when Kilda switches suddenly disconnect from the controller.
@@ -4741,6 +7076,10 @@ Description of fields:
   
   > Then: Rule info is moved into the 'missing' section on all involved switches
   
+  > When: Try to synchronize all involved switches
+  
+  > Then: System detects missing rules, then installs them
+  
   > When: Delete the flow
   
   > Then: Check that the switch validate request returns empty sections on all involved switches
@@ -4757,7 +7096,11 @@ Description of fields:
   
   > And: System detects excess meter on the srcSwitch only
   
-  > When: Delete the flow and excess rules
+  > When: Try to synchronize the src switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > When: Delete the flow
   
   > Then: Check that the switch validate request returns empty sections on all involved switches
   
@@ -4782,16 +7125,7 @@ Verify that Kilda allows to properly control port state on switches (bring ports
   
   > And: Cleanup: reset costs
   
-* Able to bring ISL-free port down/up on an OF_13 switch(00:00:00:00:00:00:00:02)
-  
-  > When: Bring port down on the switch
-  
-  > Then: Port is really DOWN
-  
-  > When: Bring port up on the switch
-  
-  > Then: Port is really UP
-  
+
 
   
 
