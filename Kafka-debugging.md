@@ -16,4 +16,4 @@ Stats of consumer
 
 Send message to topic:
 
-`docker exec -ti kafka /opt/kafka/bin/kafka-console-producer.sh --broker-list=kafka.kilda:9092 --topic=kilda.server42storm.commands`
+`docker exec -ti kafka /opt/kafka/bin/kafka-console-producer.sh --broker-list=kafka.kilda:9092 --topic=<TOPIC_NAME>`
