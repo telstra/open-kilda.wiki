@@ -25,9 +25,13 @@ ip link set LEFT-eth6 up
 ovs-vsctl add-port br0 br0-eth1 -- set interface br0-eth1 ofport=1 #attach right side of patch to br0
 ovs-vsctl add-port LEFT LEFT-eth6 -- set interface LEFT-eth6 ofport=6 #and left side to LEFT switch
 ```
-clean-up
+### clean-up
 ```
 ovs-vsctl del-br br0 
 ip link del br0-eth1 type veth peer name LEFT-eth6
 ovs-vsctl del-port LEFT LEFT-eth6
+```
+### show rules on switch
+```
+ovs-ofctl dump-flows <SW> -O OpenFlow13
 ```
