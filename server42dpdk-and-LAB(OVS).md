@@ -1,6 +1,8 @@
 # How to connect server42dpdk to lab OVS switches.
 
 ## First way with [pipework](https://github.com/jpetazzo/pipework)
+- add `kilda_server42_control_switch_to_vlan_3000: "3000=00:00:00:00:00:00:01:01,00:00:00:00:00:00:01:02,00:00:00:00:00:00:01:03"` to `confd/vars/main.yaml`
+- uncomment `no_server42_server_stub` and comment `no_server42_server` in `confd/vars/docker-compose.yaml`
 - build and run kilda `make up-stable`
 - shutdown `server42-server` container `docker-compose stop server42-server`
 - run server42 with bash `docker-compose run --use-aliases server42-server bash`
