@@ -1,6 +1,6 @@
 # How to connect server42dpdk to lab OVS switches.
 
-## First way with pipework
+## First way with [pipework](https://github.com/jpetazzo/pipework)
 - build and run kilda `make up-stable`
 - shutdown `server42-server` container `docker-compose stop server42-server`
 - run server42 with bash `docker-compose run --use-aliases server42-server bash`
