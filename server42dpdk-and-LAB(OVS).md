@@ -9,7 +9,7 @@
 - create [lab](https://github.com/telstra/open-kilda/wiki/server42dpdk-and-LAB(OVS)#topology) with lab service
 - connect both docker instances with pipework `sudo ./pipework br_kilda_dpdk -i eth10 <instance id> 0/0`
 - create [flow](https://github.com/telstra/open-kilda/wiki/server42dpdk-and-LAB(OVS)#flow) on lab
-- run server42 with command  `./server42 -c 0x1f --vdev=net_pcap0,iface=eth10 --no-huge -- --debug`
+- run server42 with command  `./server42 -c 0x1f --vdev=net_pcap0,iface=eth10,phy_mac=1 --no-huge -- --debug`
 - find server42 mac with `sudo tcpdump -elnXXi br_kilda_dpdk`. In case `02:70:63:61:70:00 > 00:00:00:00:01:02` server42-adress is `02:70:63:61:70:00`
 - put [property](https://github.com/telstra/open-kilda/wiki/server42dpdk-and-LAB(OVS)#switch-properties) with correct mac address to kilda switch properties and enable server42 rtt
 - in lab instance add new link for strip server42 transport vlan `ip link add link eth10 name eth10.3000 type vlan id 3000`
