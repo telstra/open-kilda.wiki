@@ -1,5 +1,3 @@
-# Y-flow northbound API
-
 ## Create operation
 
 REST endpoint: `POST /v2/y-flows`
