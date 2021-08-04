@@ -134,7 +134,7 @@ response payload:
 }
 ```
 
-`y_point` contain switch_id where flow path's become different. I.e. from "shared_endpoint" to "y_point" all subordinate flows have same path, from "y_point" to each "endpoint" defined in "flows" array they have individual path's. Can be `null` if can't be determined (whole y_flow status in this case can't be UP). 
+`y_point` contain switch_id where flow path's become different. I.e. from "shared_endpoint" to "y_point" all subordinate flows have same path, from "y_point" to each "endpoint" defined in "flows" array they have independent path's. Can be `null` if can't be determined (whole y_flow status in this case can't be UP). 
 
 `flows` contain info about "second"(not shared) endpoint of subordinate flows. It can contain from 0 to 2 records.
 
@@ -142,6 +142,8 @@ response payload:
 
 
 ## Update operation
+
+Chages will be propagated on all already existing subordinate flows.
 
 REST endpoint: `PUT /v2/y-flows/{y_flow_id}`
 
