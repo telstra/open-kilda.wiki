@@ -9,8 +9,7 @@ request payload:
   "shared_endpoint": {
     "switch_id": "00:00:00:00:00:00:00:01",
     "port_number": 0,
-    "vlan_id": 0,
-    "inner_vlan_id": 0
+    "vlan_id": 0
   },
   "maximum_bandwidth": 0,
   "path_computation_strategy": "strategy-name",
@@ -55,8 +54,7 @@ response payload:
   "shared_endpoint": {
     "switch_id": "00:00:00:00:00:00:00:01",
     "port_number": 0,
-    "vlan_id": 0,
-    "inner_vlan_id": 0
+    "vlan_id": 0
   },
   "maximum_bandwidth": 0,
   "path_computation_strategy": "strategy-name",
@@ -90,6 +88,7 @@ response payload:
         "vlan_id": 0,
         "inner_vlan_id": 0
       },
+      "shared_endpoint_inner_vlan": 0,
       "status": "status",
       "independent_path": {
         "a_z": [
@@ -113,6 +112,7 @@ response payload:
         "vlan_id": 0,
         "inner_vlan_id": 0
       },
+      "shared_endpoint_inner_vlan": 0,
       "status": "status",
       "independent_path": {
         "a_z": [
@@ -171,7 +171,8 @@ Request body:
     "port_number": 0,
     "vlan_id": 0,
     "inner_vlan_id": 0
-  }
+  },
+  "shared_endpoint_inner_vlan": 0,
 }
 ```
 
@@ -185,6 +186,7 @@ Response body:
     "vlan_id": 0,
     "inner_vlan_id": 0
   },
+  "shared_endpoint_inner_vlan": 0,
   "status": "status",
   "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
   "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
@@ -208,6 +210,7 @@ Response body:
     "vlan_id": 0,
     "inner_vlan_id": 0
   },
+  "shared_endpoint_inner_vlan": 0,
   "status": "status",
   "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
   "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
