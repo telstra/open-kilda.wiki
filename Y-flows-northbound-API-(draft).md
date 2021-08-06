@@ -8,8 +8,7 @@ request payload:
 {
   "shared_endpoint": {
     "switch_id": "00:00:00:00:00:00:00:01",
-    "port_number": 0,
-    "vlan_id": 0
+    "port_number": 0
   },
   "maximum_bandwidth": 0,
   "path_computation_strategy": "strategy-name",
@@ -54,8 +53,7 @@ response payload:
   "status": "status",
   "shared_endpoint": {
     "switch_id": "00:00:00:00:00:00:00:01",
-    "port_number": 0,
-    "vlan_id": 0
+    "port_number": 0
   },
   "maximum_bandwidth": 0,
   "path_computation_strategy": "strategy-name",
@@ -70,7 +68,7 @@ response payload:
   "description": "description",
   "y_point": "00:00:00:00:00:00:01:01",
   "shared_path": {
-    "a_z": [
+    "forward": [
       {
         "switch_id": "00:00:00:00:00:02:00:01",
         "input_port": 0,
@@ -78,7 +76,7 @@ response payload:
       },
       {"...": "..."}
     ],
-    "z_a": [{"...": "..."}]
+    "reverse": [{"...": "..."}]
   },
   "flows": [
     {
@@ -94,8 +92,9 @@ response payload:
         "inner_vlan_id": 0
       },
       "status": "status",
+      "description": "description",
       "independent_path": {
-        "a_z": [
+        "forward": [
           {
             "switch_id": "00:00:00:00:00:03:00:01",
             "input_port": 0,
@@ -103,7 +102,7 @@ response payload:
           },
           {"...": "..."}
         ],
-        "z_a": [{"...": "..."}]
+        "reverse": [{"...": "..."}]
       },
       "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
       "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
@@ -121,8 +120,9 @@ response payload:
         "inner_vlan_id": 0
       },
       "status": "status",
+      "description": "description",
       "independent_path": {
-        "a_z": [
+        "forward": [
           {
             "switch_id": "00:00:00:00:00:03:00:01",
             "input_port": 0,
@@ -130,7 +130,7 @@ response payload:
           },
           {"...": "..."}
         ],
-        "z_a": [{"...": "..."}]
+        "reverse": [{"...": "..."}]
       },
       "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
       "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
@@ -154,9 +154,12 @@ passing traffic.
 
 Chages will be propagated on all already existing subordinate flows.
 
-REST endpoint: `PUT /v2/y-flows/{y_flow_id}`
+REST endpoints: 
+ * `PUT /v2/y-flows/{y_flow_id}`
+ * `PATCH /v2/y-flows/{y_flow_id}`
 
-Request/response bodies are the same to the create operation.
+Request/response bodies are the same to the create operation. In case of PATCH request only present in request body
+fields will be updated.
 
 ## Delete operation
 
@@ -186,7 +189,8 @@ Request body:
   "shared_endpoint": {
     "vlan_id": 0,
     "inner_vlan_id": 0
-  }
+  },
+  "description": "description"
 }
 ```
 
@@ -206,6 +210,7 @@ Response body:
     "inner_vlan_id": 0
   },
   "status": "status",
+  "description": "description",
   "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
   "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
 }
@@ -233,6 +238,7 @@ Response body:
     "inner_vlan_id": 0
   },
   "status": "status",
+  "description": "description",
   "time_create": "YYYY-MM-DDThh:mm:ss[.SSS]",
   "time_update": "YYYY-MM-DDThh:mm:ss[.SSS]"
 }
@@ -240,9 +246,12 @@ Response body:
 
 ## Update subordinate flow
 
-REST endpoint: `PUT /v2/y-flows/{y_flow_id}/flows/{flow_id}`
+REST endpoints: 
+ * `PUT /v2/y-flows/{y_flow_id}/flows/{flow_id}`
+ * `PATCH /v2/y-flows/{y_flow_id}/flows/{flow_id}`
 
-Request/response bodies are the same to the create operation.
+Request/response bodies are the same to the create operation. In case of PATCH request only present in request body 
+fields will be updated. 
 
 ## Delete subordinate flow
 
