@@ -12,7 +12,8 @@ If your host kernel is 5.8 and below:
 * Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to branch `vxlan_push_pop_fix`
 * Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source
 * Build kernel modules and insert them on a host machine
-If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8
+
+If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
 * install all required packets
 ```
 sudo apt-get install build-essential linux-source bc kmod cpio flex libncurses5-dev libelf-dev libssl-dev libncurses-dev bison 
