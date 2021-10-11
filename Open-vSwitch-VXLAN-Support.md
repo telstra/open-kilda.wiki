@@ -28,7 +28,7 @@ sudo apt install -y dwarves
 `patch -p1 < ../ovs_kernel.diff `
 
 * Copy your local config
-`cat /boot/config-`uname -r` > .config`
+``cat /boot/config-`uname -r >` .config``
 
 * Build deb packages
 `make bindeb-pkg -j 8`
