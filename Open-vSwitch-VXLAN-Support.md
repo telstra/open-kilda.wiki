@@ -23,7 +23,7 @@ sudo apt install -y dwarves
 * Unpack source code
 `tar xavf /usr/src/linux-source-5.11.0.tar.bz2`
 
-* Apply [patch](https://gist.githubusercontent.com/timofei-durakov/3916b3f076b5994f48091c6616fdd372/raw/745581b821b1c404050f5f7490ed74f0732275ca/ovs_kernel.patch)
+* Apply [patch](https://gist.githubusercontent.com/timofei-durakov/3916b3f076b5994f48091c6616fdd372/raw/5fc17785f2f71031a0846c2b810128066b71429a/ovs_kernel.patch)
 
 `patch -p1 < ../ovs_kernel.diff `
 
