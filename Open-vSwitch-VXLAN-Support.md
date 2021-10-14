@@ -9,7 +9,7 @@ Lab services starts new docker container that run ovs under the hood and build n
 # Steps
 
 If your host kernel is 5.8 and below:
-* Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.1`
+* Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.2`
 * Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source
 * Build kernel modules and insert them on a host machine
 
