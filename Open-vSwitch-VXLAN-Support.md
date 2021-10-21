@@ -8,13 +8,32 @@ Lab services starts new docker container that run ovs under the hood and build n
 
 # Steps
 
-If your host kernel is 5.8 and below:
+## If your host kernel is 5.8 and below:
 * Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.2`
-* Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source
-* Build kernel modules and insert them on a host machine
+* Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source, e.g.:
+    - `./configure --with-linux=/lib/modules/$(uname -r)/build`
+    -  `make -j 8`
+    - `make modules_install`
+    - update depmod.d config with(`/etc/depmod.d/openvswitch.conf`) and run  `depmod -a`:
 
-If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
-* install all required packets
+```
+override openvswitch * extra
+override openvswitch * weak-updates
+override vport-geneve * extra
+override vport-geneve * weak-updates
+override vport-gre * extra
+override vport-gre * weak-updates
+override vport-lisp * extra
+override vport-lisp * weak-updates
+override vport-stt * extra
+override vport-stt * weak-updates
+override vport-vxlan * extra
+override vport-vxlan * weak-updates
+```
+* Insert them on a host machine `modprobe openvswitch`
+
+## If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
+* Install all required packets
 ```
 sudo apt-get install build-essential linux-source bc kmod cpio flex libncurses5-dev libelf-dev libssl-dev libncurses-dev bison 
 sudo apt update
