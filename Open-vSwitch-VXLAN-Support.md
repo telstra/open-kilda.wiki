@@ -9,7 +9,7 @@ Lab services starts new docker container that run ovs under the hood and build n
 # Steps
 
 ## If your host kernel is 5.8 and below:
-* Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.2`
+* Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.3`
 * Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source, e.g.:
     - `./boot.sh`
     - `./configure --with-linux=/lib/modules/$(uname -r)/build`
@@ -43,7 +43,7 @@ sudo apt install -y dwarves
 * Unpack source code
 `tar xavf /usr/src/linux-source-5.11.0.tar.bz2`
 
-* Apply [patch](https://gist.githubusercontent.com/timofei-durakov/3916b3f076b5994f48091c6616fdd372/raw/5fc17785f2f71031a0846c2b810128066b71429a/ovs_kernel.patch)
+* Apply [patch](https://gist.githubusercontent.com/timofei-durakov/3916b3f076b5994f48091c6616fdd372/raw/8ab26df520a39342619b19060d339dd939f30005/ovs_kernel.patch)
 
 `patch -p1 < ../ovs_kernel.diff `
 
