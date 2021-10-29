@@ -40,8 +40,8 @@ sudo apt-get install build-essential linux-source bc kmod cpio flex libncurses5-
 sudo apt update
 sudo apt install -y dwarves
 ```
-* Unpack source code
-`tar xavf /usr/src/linux-source-5.11.0.tar.bz2`
+* Unpack source code or `tar xavf /usr/src/linux-source-5.11.0.tar.bz2` or clone them from github `git clone --depth 1 --branch v5.11 git://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git`
+
 
 * Apply [patch](https://gist.githubusercontent.com/timofei-durakov/3916b3f076b5994f48091c6616fdd372/raw/8ab26df520a39342619b19060d339dd939f30005/ovs_kernel.patch)
 
