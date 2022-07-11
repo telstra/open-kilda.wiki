@@ -6,17 +6,17 @@ A large or a growing lag indicates that a consumer is not capable to keep up wit
 
 When planning for a lag monitoring solution, the following needs must be took into account:
 
-Flexibility: From a metrics perspective, we want to introduce alerts for different use cases of Kafka in services / topologies. The lag monitoring and alerting should help in understanding a problem and assist in resolving it.
-Scalable: The number of Kilda topics continues to grow. Thus, we need a solution that will scale to support hundreds of consumer groups.
-Automation: We wouldn't need to change config files every time a new topic / consumer group is added to the Kafka cluster.
+- Flexibility: From a metrics perspective, we want to introduce alerts for different use cases of Kafka in services / topologies. The lag monitoring and alerting should help in understanding a problem and assist in resolving it.
+- Scalable: The number of Kilda topics continues to grow. Thus, we need a solution that will scale to support hundreds of consumer groups.
+- Automation: We wouldn't need to change config files every time a new topic / consumer group is added to the Kafka cluster.
 
 ## Proposed solutions
 
 ### Burrow
-https://engineering.linkedin.com/apache-kafka/burrow-kafka-consumer-monitoring-reinvented
-https://github.com/linkedin/Burrow
-https://github.com/linkedin/Burrow/wiki/Configuration
-https://github.com/linkedin/Burrow/wiki/Consumer-Lag-Evaluation-Rules
+- https://engineering.linkedin.com/apache-kafka/burrow-kafka-consumer-monitoring-reinvented
+- https://github.com/linkedin/Burrow
+- https://github.com/linkedin/Burrow/wiki/Configuration
+- https://github.com/linkedin/Burrow/wiki/Consumer-Lag-Evaluation-Rules
 
 Burrow is a monitoring solution for Kafka that performs consumer status checking. It monitors committed offsets and lags, and calculates the status of consumers. The results are exposed via an HTTP endpoint.
 
@@ -27,11 +27,10 @@ We should establish a set of rules that determines the normal and bad consumer b
 - If lag stays the same or increases between every pair of offsets, the consumer is slow, and is falling behind.
 
 ### Kafka Lag Exporter
-
-https://github.com/seglo/kafka-lag-exporter
-https://www.lightbend.com/blog/monitor-kafka-consumer-group-latency-with-kafka-lag-exporter
-https://www.confluent.io/blog/kafka-lag-monitoring-and-metrics-at-appsflyer/
-https://docs.confluent.io/platform/current/tutorials/examples/ccloud-observability/docs/consumer-scenarios/increasing-consumer-lag.html
+- https://github.com/seglo/kafka-lag-exporter
+- https://www.lightbend.com/blog/monitor-kafka-consumer-group-latency-with-kafka-lag-exporter
+- https://www.confluent.io/blog/kafka-lag-monitoring-and-metrics-at-appsflyer/
+- https://docs.confluent.io/platform/current/tutorials/examples/ccloud-observability/docs/consumer-scenarios/increasing-consumer-lag.html
 
 Kafka Lag Exporter is a tool to represent consumer group metrics using Kubernetes, Prometheus, and Grafana.
 
