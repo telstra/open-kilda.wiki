@@ -6,3 +6,6 @@
 5. When PR is approved, label `tested` was put last time AFTER the pushing of last commit to PR, developer replaces `On Review` label with `Ready to Merge` one.
 6...
 7. PROFIT!
+
+
+Note: ideally, all above can be automated with instruments provided by github: https://github.com/telstra/open-kilda/issues/5077
