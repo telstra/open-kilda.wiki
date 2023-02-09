@@ -1,0 +1,5 @@
+* Replace all usage of application code by own implementation
+* Add caching for topology parsing
+* Make parts of HealthCheckSpecification to run asynchronously
+* Replace helpers with business models
+* 
