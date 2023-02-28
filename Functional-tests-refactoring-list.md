@@ -4,3 +4,4 @@
 * Replace helpers with business models
 * Get rid of test library package
 * Rewrite java classes to groovy
+* Unify errors assertions to view `expectedXXXError().equals(actualError)
