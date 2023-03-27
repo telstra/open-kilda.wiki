@@ -16,14 +16,13 @@ In order to reach this goal we have to achieve next milestones:
 - Pass QA to the AI
 
 ## Current QA processes / progress
-*DRAFT*
 
-| Name                                         | Week 1 | 
+
+| Name                                         | 20.03.23 | 
 | ---                                          | ---    |
-| Scheduled and daily based wide regression    | No     | 
-| Failed tests (average per run)               | 100    |
-| Ignored tests (average per run)              | 100    |
-| Regression job runtime (average, minutes).   | 100    |
+| Failed tests (average per run)               | 198    |
+| Ignored tests (average per run)              | 93    |
+| Regression job runtime (average, minutes).   | 136    |
 
 
 
