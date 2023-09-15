@@ -42,7 +42,7 @@ override vport-vxlan * extra
 override vport-vxlan * weak-updates
 ```
 * Insert them on a host machine using `modprobe openvswitch`
-* Uncomment the 'ovs_vxlan: true' line in `open-kilda/confd/vars/main.yaml` and run make build as usual
+* Uncomment the `ovs_vxlan: true` line in `open-kilda/confd/vars/main.yaml` and run make build as usual
 
 ## If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
 * Install all required packets
