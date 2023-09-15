@@ -15,7 +15,17 @@ Lab services starts new docker container that run ovs under the hood and build n
     - `./configure --with-linux=/lib/modules/$(uname -r)/build`
     -  `make -j 8`
     - `sudo make modules_install`
-    - update depmod.d config with(`/etc/depmod.d/openvswitch.conf`) and run  `depmod -a`:
+    - Execute the following snippet. This will update the depmod.d config with(`/etc/depmod.d/openvswitch.conf`) and run `depmod -a`.
+
+```bash
+config_file="/etc/depmod.d/openvswitch.conf"
+for module in datapath/linux/*.ko; do
+  modname="$(basename ${module})"
+  echo "override ${modname%.ko} * extra" >> "$config_file"
+  echo "override ${modname%.ko} * weak-updates" >> "$config_file"
+  done
+depmod -a
+```
 
 ```
 override openvswitch * extra
@@ -31,7 +41,8 @@ override vport-stt * weak-updates
 override vport-vxlan * extra
 override vport-vxlan * weak-updates
 ```
-* Insert them on a host machine `modprobe openvswitch`
+* Insert them on a host machine using `modprobe openvswitch`
+* Un comment the 'ovs_vxlan: true' line in https://github.com/telstra/open-kilda/blob/0f1f088ac5f0e043e897652e5fee70a770161d0f/confd/vars/main.yaml#L239
 
 ## If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
 * Install all required packets
