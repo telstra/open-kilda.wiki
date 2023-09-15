@@ -14,7 +14,7 @@ Lab services starts new docker container that run ovs under the hood and build n
     - `./boot.sh`
     - `./configure --with-linux=/lib/modules/$(uname -r)/build`
     -  `make -j 8`
-    - `make modules_install`
+    - `sudo make modules_install`
     - update depmod.d config with(`/etc/depmod.d/openvswitch.conf`) and run  `depmod -a`:
 
 ```
