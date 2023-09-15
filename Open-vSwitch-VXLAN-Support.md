@@ -1,16 +1,16 @@
 # Ratio
 
-OpenKilda functional tests are based on lab-service which spawns virtual network typologies for testing purposes. However not all features of hardware switches are available there. One of them is VXLAN transit encapsulation. This limits amount of functional tests that could be run against pull requests and limit local testing possibilities. This page is a guide that explains how to enable vxlan for testing on a machine with ovs virtual topologies.
+OpenKilda functional tests are based on lab-service which spawns virtual network typologies for testing purposes. However, not all features of hardware switches are available there. One of them is VXLAN transit encapsulation. This limits amount of functional tests that could be run against pull requests and limits local testing possibilities. This page is a guide that explains how to enable vxlan for testing on a machine with ovs virtual topologies.
 
 # Description
 
-Lab services starts new docker container that run ovs under the hood and build network topology. However ovs also has its own kernel module that should be also patched to unlock VXLAN. _NB: module should be inserted in a host, not in container._
+Lab service starts a new docker container that runs OVS under the hood and builds network topology. However, OVS also has its own kernel module that should be also patched to unlock VXLAN. _NB: the module should be inserted in a host, not into the container._
 
 # Steps
 
 ## If your host kernel is 5.8 and below:
-* Fetch ovs from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.3`
-* Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build ovs from source, e.g.:
+* Fetch OVS from [here](https://github.com/timofei-durakov/ovs) and switch to tag `kilda.v2.15.1.3`
+* Follow [this guide](https://docs.openvswitch.org/en/latest/intro/install/general/#obtaining-open-vswitch-sources) that explains how to build OVs from source, e.g.:
     - `./boot.sh`
     - `./configure --with-linux=/lib/modules/$(uname -r)/build`
     -  `make -j 8`
@@ -44,7 +44,7 @@ override vport-vxlan * weak-updates
 * Insert them on a host machine using `modprobe openvswitch`
 * Uncomment the `ovs_vxlan: true` line in `open-kilda/confd/vars/main.yaml` and run make build as usual
 
-## If your host kernel is newer then 5.8 then you need to patch your kernel instead, since all kernel modules are part of linux kernel, not a part of ovs starting from 5.8:
+## If your host kernel is newer than 5.8 then you need to patch your kernel instead since all kernel modules are part of Linux kernel, not a part of OVS starting from 5.8:
 * Install all required packets
 ```
 sudo apt-get install build-essential linux-source bc kmod cpio flex libncurses5-dev libelf-dev libssl-dev libncurses-dev bison 
@@ -64,7 +64,7 @@ sudo apt install -y dwarves
 * Build deb packages
 `make bindeb-pkg -j 8`
 
-* Install new kernel
+* Install the new kernel
 
 ```
 sudo dpkg -i linux-headers-5.11.22_5.11.22-1_amd64.deb 
@@ -73,6 +73,6 @@ sudo dpkg -i linux-image-5.11.22_5.11.22-1_amd64.deb
 
 * Reboot
 
-If all went well, patched kernel will allow you to use VXLAN in testing scenarios.
+If all goes well, the patched kernel will allow you to use VXLAN in testing scenarios.
 
 
