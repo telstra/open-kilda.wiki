@@ -26,7 +26,7 @@ for module in datapath/linux/*.ko; do
   done
 depmod -a
 ```
-
+* Result:
 ```
 override openvswitch * extra
 override openvswitch * weak-updates
