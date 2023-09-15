@@ -4,7 +4,7 @@ OpenKilda functional tests are based on lab-service which spawns virtual network
 
 # Description
 
-Lab service starts a new docker container that runs OVS under the hood and builds network topology. However, OVS also has its own kernel module that should be also patched to unlock VXLAN. _NB: the module should be inserted in a host, not into the container._
+Lab service starts a new docker container that runs OVS under the hood and builds network topology. However, OVS also has its own kernel module that should be also patched to unlock VXLAN. _NB: the module should be inserted in the host, not into the container._
 
 # Steps
 
