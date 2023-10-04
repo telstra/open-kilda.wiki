@@ -26,21 +26,7 @@ for module in datapath/linux/*.ko; do
   done
 depmod -a
 ```
-* Result:
-```
-override openvswitch * extra
-override openvswitch * weak-updates
-override vport-geneve * extra
-override vport-geneve * weak-updates
-override vport-gre * extra
-override vport-gre * weak-updates
-override vport-lisp * extra
-override vport-lisp * weak-updates
-override vport-stt * extra
-override vport-stt * weak-updates
-override vport-vxlan * extra
-override vport-vxlan * weak-updates
-```
+
 * Insert them on a host machine using `modprobe openvswitch`
 * Uncomment the `ovs_vxlan: true` line in `open-kilda/confd/vars/main.yaml` and run make build as usual
 
