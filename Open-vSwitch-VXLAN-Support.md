@@ -24,7 +24,7 @@ for module in datapath/linux/*.ko; do
   echo "override ${modname%.ko} * extra" >> "$config_file"
   echo "override ${modname%.ko} * weak-updates" >> "$config_file"
   done
-depmod -a
+sudo depmod -a
 ```
 
 * Insert them on a host machine using `modprobe openvswitch`
