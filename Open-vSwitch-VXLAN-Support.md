@@ -21,10 +21,10 @@ Lab service starts a new docker container that runs OVS under the hood and build
 config_file="/etc/depmod.d/openvswitch.conf"
 for module in datapath/linux/*.ko; do
   modname="$(basename ${module})"
-  sudo echo "override ${modname%.ko} * extra" >> "$config_file"
-  sudo echo "override ${modname%.ko} * weak-updates" >> "$config_file"
+  echo "override ${modname%.ko} * extra" >> "$config_file"
+  echo "override ${modname%.ko} * weak-updates" >> "$config_file"
   done
-sudo depmod -a
+depmod -a
 ```
 
 * Insert them on a host machine using `modprobe openvswitch`
