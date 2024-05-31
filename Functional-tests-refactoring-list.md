@@ -2,6 +2,9 @@
 Test code must be independent from the application code. However, we widely use DTOs/Repositories from application in tests.
 The easiest way is just copy used classes to test package. 
 
+* ## Move methods from specs to models
+At the moment, some of our test classes in specs have 'convenience' methods that are used only in this spec. It would be nice to move them to appropriate model in order to prevent code duplication (e.g. ConnectedDeviceSpec.verifyMeters() should be moved to Switch.getConnectedDeviceMetersDiscrepancies()).
+
 *  ## Add caching for topology parsing
 At the moment, when we run single test during development, it calculates huge topology object (with switches, ISLs and, what is more important, paths). To avoid this, we can store cached topology object in file, to quickly read topology during development. File can contain serialized TopologyDefinition object and topology.yaml file's hash. If on start of the tests the hash or current topology.yaml is equal to the to the hash of cached topology, we can load TopologyDefinition object directly from serialized object instead of calculating paths and other once again.
 
