@@ -18,10 +18,44 @@ If possible, it is preferable to provide a branch with functional-test that repr
 This section contains description of all test cases that are currently covered by automation.
 - [Configuration](#configuration)
 
+**[Switch-related](#switch-related)**
+- [DefaultRules](#defaultrules)
+- [DefaultRulesValidation](#defaultrulesvalidation)
+- [FlowRules](#flowrules)
+- [LagPort](#lagport)
+- [Meters](#meters)
+- [MultiFloodlights](#multifloodlights)
+- [PortAntiflap](#portantiflap)
+- [PortHistory](#porthistory)
+- [PortHistoryIsolated](#porthistoryisolated)
+- [PortProperties](#portproperties)
+- [SwitchActivation](#switchactivation)
+- [SwitchDelete](#switchdelete)
+- [SwitchesFlowsV2](#switchesflowsv2)
+- Switches
+- [SwitchFailures](#switchfailures)
+- [SwitchMaintenance](#switchmaintenance)
+- [SwitchPortConfig](#switchportconfig)
+- [SwitchProperties](#switchproperties)
+- SwitchSync
+- [SwitchValidationSingleSwFlow](#switchvalidationsingleswflow)
+- [SwitchValidation](#switchvalidation)
+- [SwitchValidationV2](#switchvalidationv2)
 
-- [Flow-related](#flow-related)
+**[ISL-related](#isl-related)**
 
-| Regular Flow                                    | [Y-Flow| HA-Flow()|
+- [Bfd](#bfd)
+- [IslMinPortSpeed](#islminportspeed)
+- [IslReplug](#islreplug)
+- [LinkMaintenance](#linkmaintenance)
+- [LinkProperties](#linkproperties)
+- [Link](#link)
+- [RoundTripIsl](#roundtripisl)
+- [UnstableIsl](#unstableisl)
+
+**[Flow-related](#flow-related)**
+
+| Regular Flow                                    |  Y-Flow| HA-Flow()|
 | ------------------------------------------------| -------| -------|
 | [AutoReroute](#autoreroute)| [SubFlow](#subflow) | [HaFlowCreate](#haflowcreate)|
 | [AutoRerouteIsolated](#autorerouteisolated) | [YFlowCreate](#yflowcreate) | [HaFlowDiversity](#haflowdiversity)  |
@@ -81,10 +115,2375 @@ This spec assumes that 'transit_vlan' is always default type
 
 
 ***
+#### Switch-related   
+***
 
-#### Flow-related   
+#### DefaultRules
+
+* Default rules are installed on switches #sw.hwSwString()
+  
+  > Expect: Default rules are installed on the switch
+  
+* Default rules are installed when a new switch is connected
+  
+  > Given: A switch with no rules installed and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Default rules are installed on the switch
+  
+* Able to install default rule on #sw.hwSwString() [install-action=#data.installRulesAction]
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+* Able to install default rule on switch: #sw.hwSwString() [install-action=#data.installRulesAction]
+  
+  > Given: A switch without rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+* Able to install default rules on #sw.hwSwString() [install-action=INSTALL_DEFAULTS]
+  
+  > Given: A switch without any rules
+  
+  > When: Install rules on the switch
+  
+  > Then: The corresponding rules are really installed
+  
+* Able to delete default rule from #sw.hwSwString()[delete-action=#data.deleteRulesAction]
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+* Able to delete default rule from #sw.hwSwString() [delete-action=#data.deleteRulesAction]
+  
+  > When: Delete rule from the switch
+  
+  > Then: The corresponding rule is really deleted
+  
+  > And: Switch and rules validation shows that corresponding default rule is missing
+  
+* Able to delete/install the server42 Flow RTT turning rule on a switch
+  
+  > Given: Select a switch which support server42 turning rule
+  
+  > And: Server42 is enabled in feature toggle
+  
+  > When: Delete the server42 turning rule from the switch
+  
+  > Then: The delete rule response contains the server42 turning cookie only
+  
+  > And: The corresponding rule is really deleted
+  
+  > And: Switch and rules validation shows that corresponding rule is missing
+  
+  > When: Install the server42 turning rule
+  
+  > Then: The install rule response contains the server42 turning cookie only
+  
+  > And: The corresponding rule is really installed
+  
+* Able to delete/install the server42 ISL RTT turning rule on a switch
+  
+  > Given: Select a switch which support server42 turning rule
+  
+  > And: Server42 is enabled in feature toggle
+  
+  > And: server42IslRtt is enabled on the switch
+  
+  > When: Delete the server42 ISL RTT turning rule from the switch
+  
+  > Then: The delete rule response contains the server42 ISL RTT turning cookie only
+  
+  > And: The corresponding rule is really deleted
+  
+  > And: Switch and rules validation shows that corresponding rule is missing
+  
+  > When: Install the server42 ISL RTT turning rule
+  
+  > Then: The install rule response contains the server42 ISL RTT turning cookie only
+  
+  > And: The corresponding rule is really installed
+  
+#### DefaultRulesValidation
+This test suite checks the switch validate and rule validate features regarding default rules.
+System should be able to detect missing, misconfigured, proper and excess default rules.
+The real-life usecase is that we should properly detect and distinguish 'duplicate' default rules with the same cookie
+but different match/priority/etc.
+
+* Switch and rule validation can properly detect default rules to 'proper' section (#sw.hwSwString() #propsDescr)
+  
+  > Given: Clean switch without customer flows and with the given switchProps
+  
+  > Expect: Switch validation shows all expected default rules in 'proper' section
+  
+  > And: Rule validation shows all expected default rules in 'proper' section
+  
+#### FlowRules
+Verify how Kilda behaves with switch rules (either flow rules or default rules) under different 
+circumstances: e.g. persisting rules on newly connected switch, installing default rules on new switch etc.
+
+* Pre-installed flow rules are not deleted from a new switch connected to the controller
+  
+  > Given: A switch with proper flow rules installed (including default) and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Previously installed rules are not deleted from the switch
+  
+* Able to delete rules from a switch (delete-action=#data.deleteRulesAction)
+  
+  > Given: A switch with some flow rules installed
+  
+  > When: Delete rules from the switch
+  
+  > Then: The corresponding rules are really deleted
+  
+* Able to delete switch rules by cookie/priority #data.identifier
+  
+  > Given: A switch with some flow rules installed
+  
+  > When: Delete switch rules by #data.identifier
+  
+  > Then: The requested rules are really deleted
+  
+* Attempt to delete switch rules by supplying non-existing #data.description leaves all rules intact
+  
+  > Given: A switch with some flow rules installed
+  
+  > When: Delete switch rules by non-existing #data.description
+  
+  > Then: All rules are kept intact
+  
+* Able to delete switch rules by #data.description
+  
+  > Given: A switch with some flow rules installed
+  
+  > When: Delete switch rules by #data.description
+  
+  > Then: The requested rules are really deleted
+  
+* Attempt to delete switch rules by supplying non-existing #data.description keeps all rules intact
+  
+  > Given: A switch with some flow rules installed
+  
+  > When: Delete switch rules by non-existing #data.description
+  
+  > Then: All rules are kept intact
+  
+* Able to validate and sync missing rules for #description on terminating/transit switches
+  
+  > Given: Two active not neighboring switches with a long available path
+  
+  > And: Create a transit-switch flow going through these switches
+  
+  > And: Remove flow rules so that they become 'missing'
+  
+  > When: Synchronize rules on switches
+  
+  > Then: The corresponding rules are installed on switches
+  
+  > And: No missing rules were found after rules validation
+  
+* Unable to #action rules on a non-existent switch
+  
+  > When: Try to #action rules on a non-existent switch
+  
+  > Then: An error is received (404 code)
+  
+* Able to synchronize rules for a flow with protected path
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create a flow with protected path
+  
+  > And: Delete flow rules(for main and protected paths) on involved switches for creating missing rules
+  
+  > When: Synchronize rules on switches
+  
+  > Then: No missing rules were found after rules synchronization
+  
+  > And: Synced rules are exactly the same as before delete (ignoring irrelevant fields)
+  
+* Traffic counters in ingress rule are reset on flow rerouting(multiTable mode)
+  
+  > Given: Two active neighboring switches and two possible flow paths at least
+  
+  > And: Create a flow going through these switches
+  
+  > When: Start traffic examination
+  
+  > Then: Traffic counters in shared/ingress/egress rule on source and destination switches represent packets movement
+  
+  > When: Break the flow ISL (bring switch port down) to cause flow rerouting
+  
+  > Then: The flow was rerouted after reroute timeout
+  
+  > And: Traffic counters in ingress rule on source and destination switches are reset
+  
+* Able to synchronize rules for a flow with VXLAN encapsulation
+  
+  > Given: Two active not neighboring Noviflow switches
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Delete flow rules so that they become 'missing'
+  
+  > When: Synchronize rules on switches
+  
+  > Then: The corresponding rules are installed on switches
+  
+  > And: Rules are synced correctly
+  
+  > And: No missing rules were found after rules validation
+  
+#### LagPort
+Verify that flow can be created on a LAG port.
+
+* Able to CRUD LAG port with lacp_reply=#lacpReply on #sw.hwSwString()
+  
+  > Given: A switch
+  
+  > When: Create a LAG
+  
+  > Then: Response reports successful creation of the LAG port
+  
+  > And: LAG port is really created
+  
+  > And: LAG port is really created on the switch(check GRPC)
+  
+  > And: Switch is valid
+  
+  > When: Update the LAG port
+  
+  > Then: Response reports successful updation of the LAG port
+  
+  > And: LAG port is really updated
+  
+  > And: LAG port is really updated on the switch(check GRPC)
+  
+  > And: Switch is valid
+  
+  > When: Delete the LAG port
+  
+  > Then: Response reports successful deletion of the LAG port
+  
+  > And: LAG port is really deleted from db
+  
+  > And: LAG port is really deleted from switch
+  
+* Able to create a flow on a LAG port
+  
+  > Given: A switchPair with a LAG port on the src switch
+  
+  > When: Create a flow
+  
+  > Then: Flow is valid and pingable
+  
+  > And: System allows traffic on the flow
+  
+* Able to create a singleSwitchFlow on a LAG port
+  
+  > Given: A switch with two traffgens and one LAG port
+  
+  > And: A flow on the LAG port
+  
+  > When: Create a flow
+  
+  > Then: Flow is valid
+  
+  > And: System allows traffic on the flow
+  
+* LAG port is not deleted after switch reconnecting
+  
+  > Given: A switch with a LAG port
+  
+  > When: Disconnect the switch
+  
+  > And: Connect the switch back
+  
+  > Then: The LAG port is still exist
+  
+  > And: Switch is valid
+  
+* Unable to delete a LAG port in case flow on it
+  
+  > Given: A flow on a LAG port
+  
+  > When: When delete LAG port
+  
+  > Then: Human readable error is returned
+  
+* Unable to create LAG on a port with flow on it
+  
+  > Given: Active switch with flow on it
+  
+  > When: Create a LAG port with flow's port
+  
+  > Then: Human readable error is returned
+  
+* Unable to create a flow on port which is inside LAG group
+  
+  > Given: An active switch with LAG port on it
+  
+  > When: Create flow on ports which are in inside LAG group
+  
+  > Then: Human readable error is returned
+  
+* Unable to create a LAG port with port which is used as mirrorPort
+  
+  > Given: A flow with mirrorPoint
+  
+  > When: Create a LAG port with port which is used as mirrorPort
+  
+  > Then: Human readable error is returned
+  
+* Unable to create a LAG port in case port is #data.description
+  
+  > When: Create a LAG port on a occupied port
+  
+  > Then: Human readable error is returned
+  
+* Unable to create two LAG ports with the same physical port inside at the same time
+  
+  > Given: A switch with a LAG port
+  
+  > When: Try to create the same LAG port with the same physical ports inside
+  
+  > Then: Human readable error is returned
+  
+* Unable to proceed incorrect delete LAG port request (#data.description)
+  
+  > When: Send invalid delete LAG port request
+  
+  > Then: Human readable error is returned
+  
+* System is able to detect and sync missed LAG port
+  
+  > Given: A switch with a LAG port
+  
+  > When: Delete LAG port via grpc
+  
+  > Then: System detects that LAG port is missed
+  
+  > When: Synchronize the switch
+  
+  > Then: LAG port is reinstalled
+  
+* System is able to detect misconfigured LAG port
+  
+  > Given: A switch with a LAG port
+  
+  > When: Modify LAG port via grpc(delete, create with incorrect ports)
+  
+  > Then: System detects misconfigured LAG port
+  
+* Able to create/update LAG port with duplicated port numbers on the switch
+  
+  > Given: Switch and two ports
+  
+  > When: Create LAG port with duplicated port numbers
+  
+  > Then: Response shows that LAG port created successfully
+  
+  > And: Request on user side shows that LAG port created
+  
+  > And: Created port exists in a list of all LAG ports from switch side (GRPC)
+  
+  > When: Update the LAG port with duplicated port numbers
+  
+  > Then: Response shows that LAG port updated successfully
+  
+  > And: Check on user side that LAG port updated successfully
+  
+  > And: Check that LAG port updated successfully on switch side (via GRPC)
+  
+* Able to create and delete single LAG port with lacp_reply=#data.portLacpReply
+  
+  > Given: A switch
+  
+  > When: Create a LAG port
+  
+  > Then: Response reports successful creation of the LAG port
+  
+  > And: Correct rules and meters are on the switch
+  
+  > When: Delete the LAG port
+  
+  > Then: Response reports successful delete of the LAG port
+  
+  > And: No LACP rules and meters on the switch
+  
+* Able to create and delete LAG port with #data.description
+  
+  > Given: A switch with LAG port
+  
+  > When: Create a LAG port
+  
+  > Then: Response reports successful creation of the LAG port
+  
+  > And: Correct rules and meters are on the switch
+  
+  > When: Delete created LAG port
+  
+  > Then: Response reports successful delete of the LAG port
+  
+  > And: No LACP rules and meters of second LAG port on the switch
+  
+* Able to update #data.description for single LAG port
+  
+  > Given: A switch
+  
+  > And: A LAG port
+  
+  > When: Update the LAG port
+  
+  > Then: Response reports successful update of the LAG port
+  
+  > And: Correct rules and meters are on the switch
+  
+* Able to update #data.description near to existing LAG port with lacp_reply=#data.existingPortLacpReply
+  
+  > Given: A switch
+  
+  > And: LAG port 1
+  
+  > And: LAG port 2
+  
+  > When: Update the LAG port
+  
+  > Then: Response reports successful update of the LAG port
+  
+  > And: Correct rules and meters are on the switch
+  
+* Unable decrease bandwidth on LAG port lower than connected flows bandwidth sum
+  
+  > Given: Flows on a LAG port with switch ports
+  
+  > When: Decrease LAG port bandwidth by deleting one port to make it lower than connected flows bandwidth sum
+  
+  > Then: Human readable error is returned
+  
+  > Then: No bandwidth changed for LAG port and all connected ports are in place
+  
+* Able to delete LAG port if it is already removed from switch
+  
+  > Given: A switch with a LAG port
+  
+  > When: Delete LAG port via grpc
+  
+  > Then: Able to delete LAG port from switch with no exception
+  
+#### Meters
+The test suite checks if traffic meters, including default, are set and deleted in a correct way.
+Note that many tests are bind to meter implementations of certain hardware manufacturers.
+
+* Able to delete a meter from a #switchType switch
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: A flow is created and its meter is deleted
+  
+  > Then: Delete operation should be successful
+  
+  > When: Delete the flow
+  
+  > Then: No excessive meters are installed on the switch
+  
+* Unable to delete a meter with invalid ID=#meterId on a #switchType switch
+  
+  > Given: Select a #switchType switch
+  
+  > When: Try to delete meter with invalid ID
+  
+  > Then: Got BadRequest because meter ID is invalid
+  
+* Default meters should express bandwidth in kbps re-calculated from pktps on Centec #sw.hwSwString()
+  
+  > Expect: Only the default meters should be present on the switch
+  
+* Default meters should express bandwidth in pktps on Noviflow #sw.hwSwString()
+  
+  > Expect: Only the default meters should be present on the switch
+  
+* Default meters should express bandwidth in kbps on Noviflow Wb5164 #sw.hwSwString()
+  
+  > Expect: Only the default meters should be present on the switch
+  
+* Meters are created/deleted when creating/deleting a single-switch flow with ignore_bandwidth=#ignoreBandwidth on a #switchType switch
+  
+  > Given: A #switchType switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow
+  
+  > Then: New meters should appear after flow setup
+  
+  > And: All new meters should have KBPS, BURST and STATS flags installed
+  
+  > And: All new meters rate should be equal to flow's rate
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > And: Flow validation shows no discrepancies in meters
+  
+  > When: Delete the flow
+  
+  > Then: New meters should disappear from the switch
+  
+* Meters are not created when creating a single-switch flow with maximum_bandwidth=0 on a #switchType switch
+  
+  > Given: A #switchType switch with OpenFlow 1.3 support
+  
+  > When: Get default meters from the switch
+  
+  > And: Create a single-switch flow with maximum_bandwidth=0
+  
+  > Then: Ony default meters should be present on the switch and new meters should not appear after flow setup
+  
+* Source/destination switches have meters only in flow ingress rule and intermediate switches don't have meters in flow rules at all (#srcSwitch - #dstSwitch flow)
+  
+  > When: Create a flow between given switches
+  
+  > Then: The source and destination switches have only one meter in the flow's ingress rule
+  
+  > And: The source and destination switches have no meters in the flow's egress rule
+  
+  > And: Intermediate switches don't have meters in flow rules at all
+  
+* Meter burst size is correctly set on #switchType switches for #flowRate flow rate
+  
+  > Given: A single-switch flow with #flowRate kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to #flowRate kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > And: Flow validation shows no discrepancies in meters
+  
+* Flow burst should be correctly set on Centec switches in case of #flowRate kbps flow bandwidth
+  
+  > Given: A single-switch flow with #flowRate kbps bandwidth is created on OpenFlow 1.3 compatible Centec switch
+  
+  > When: Update flow bandwidth to #flowRate kbps
+  
+  > Then: Meters with updated rate should be installed on the switch
+  
+  > And: New meters burst size should respect the min/max border value for Centec
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > And: Flow validation shows no discrepancies in meters
+  
+* Meter burst size is correctly set on Noviflow Wb5164 switches for #flowRate flow rate
+  
+  > Given: A single-switch flow with #flowRate kbps bandwidth is created on OpenFlow 1.3 compatible switch
+  
+  > When: Update flow bandwidth to #flowRate kbps
+  
+  > Then: New meters should be installed on the switch
+  
+  > And: New meters rate should be equal to flow bandwidth
+  
+  > And: New meters burst size matches the expected value for given switch model
+  
+  > And: Switch validation shows no discrepancies in meters
+  
+  > And: Flow validation shows no discrepancies in meters
+  
+* System allows to reset meter values to defaults without reinstalling rules for #data.description flow
+  
+  > Given: Switches combination (#data.description)
+  
+  > And: A flow with custom meter rate and burst, that differ from defaults
+  
+  > When: Ask system to reset meters for the flow
+  
+  > Then: Response contains correct info about new meter values
+  
+  > And: Default meters are unchanged
+  
+  > And: Switch rules are unchanged
+  
+* Try to reset meters for unmetered flow
+  
+  > Given: A flow with the 'bandwidth: 0' and 'ignoreBandwidth: true' fields
+  
+  > When: Resetting meter burst and rate to default
+  
+  > Then: Human readable error is returned
+  
+#### MultiFloodlights
+Every switch can be connected to multiple floodlights. Floodlight can be either 'read-only'(stats floodlights)
+or 'read-write'(management floodlights). System chooses one 'master' fl between all RW fls.
+All switch floodlights can be checked via 'GET /api/v2/switches/{switchId}/connections'
+
+* Switch remains online only if at least one of multiple RW floodlights is available
+  
+  > Given: Switch simultaneously connected to 2 management floodlights
+  
+  > And: Background observer monitoring the state of switch and its ISLs
+  
+  > When: Switch loses connection to one of the regions
+  
+  > Then: Switch can still return its rules
+  
+  > When: Broken connection gets fixed, but the second floodlight loses connection to kafka
+  
+  > Then: Switch can still return its rules
+  
+  > And: All this time switch monitor saw switch as Active
+  
+  > When: Switch loses connection to the last active region
+  
+  > Then: Switch is marked as inactive
+  
+  > When: Try getting switch rules
+  
+  > Then: Human readable error is returned
+  
+  > When: Broken region restores connection to kafka
+  
+  > Then: Switch becomes activated and can respond
+  
+  > When: Switch restores connection to the other region
+  
+  > Then: Switch can still return its rules and remains active
+  
+  > And: ISL monitor reports that all switch-related ISLs have been Up all the time
+  
+  > Cleanup: 
+  
+* System supports case when switch uses different networks to connect to FLs, i.e. has diff ips
+  
+  > Given: A switch with at least 2 regions available
+  
+  > And: The switch's ip in first region is different from other
+  
+  > And: The switch is currently disconnected
+  
+  > When: Test switch gets connected to both regions
+  
+  > Then: Get switch connections API returns different ips for regions
+  
+  > Cleanup: 
+  
+#### PortAntiflap
+Anti-flap feature is aimed to address the problem of blinking ports. Sometimes it happens that certain port on a switch
+begins to blink for a very short period of time. If it is a short-time behavior, then we don't want to init a
+port down event and reroute the flow. Otherwise we wait for 'antiflapWarmup' time and assign that blinking port a DOWN 
+status. Then, when it comes back up it should remain in a stable 'up' state for at least 'antiflapCooldown' seconds to
+actually become UP for the rest of the system.
+Initially, port is considered 'flapping' if it changes status quicker than once in 'antiflap.min' seconds (port will
+change status from UP to DOWN only after 'antiflap.min' in case of a single-time change of status)
+
+* Flapping port is brought down only after antiflap warmup and stable port is brought up only after cooldown timeout
+  
+  > Given: Switch, port and ISL related to that port
+  
+  > When: ISL port begins to blink
+  
+  > Then: Right before warmup timeout runs out the related ISL remains up
+  
+  > And: After warmup timeout the related ISL goes down
+  
+  > And: ISL remains down even after cooldown timeout
+  
+  > When: Port stops flapping, ending in UP state
+  
+  > Then: Right before cooldown timeout runs out the ISL remains down
+  
+  > And: After cooldown timeout the ISL goes up
+  
+* Port goes down in 'antiflap.min' seconds if no flapping occurs
+  
+  > Given: Switch, port and ISL related to that port
+  
+  > When: Port goes down
+  
+  > Then: Related ISL goes down in about 'antiflapMin' seconds
+  
+* System properly registers events order when port flaps incredibly fast (end with Up)
+  
+  > When: Port blinks rapidly for longer than 'antiflapWarmup' seconds, ending in UP state
+  
+  > Then: Related ISL is FAILED
+  
+  > And: After the port cools down the ISL is discovered again
+  
+* System properly registers events order when port flaps incredibly fast (end with Down)
+  
+  > When: Port blinks rapidly for longer than 'antiflapWarmup' seconds, ending in DOWN state
+  
+  > Then: Related ISL is FAILED
+  
+  > And: ISL remains failed even after the port cools down
+  
+  > When: restore broken ISL
+  
+  > Then: ISL is restored
+  
+* A round-trip latency non-direct ISL goes UP according to antiflap
+  
+  > Given: An active round-trip a-switch link
+  
+  > When: Port down event happens
+  
+  > And: Port up event happens
+  
+  > Then: The ISL is failed till 'antiflap' is deactivated
+  
+#### PortHistoryIsolated
+Verify that port history is created for the port up/down actions.
+
+* Port history is able to show ANTI_FLAP statistic
+  
+  > Given: floodlightRoutePeriodicSync is disabled
+  
+  > And: A port in a stable state
+  
+  > When: Execute port DOWN on the port
+  
+  > Then: Port history is created for that port
+  
+  > When: Blink port to generate antiflap statistic
+  
+  > Then: Antiflap statistic is available in port history
+  
+#### PortHistory
+Verify that port history is created for the port up/down actions.
+
+* Port history are created for the port down/up actions when link is #islDescription
+  
+  > Given: A link
+  
+  > When: Execute port DOWN on the src switch
+  
+  > Then: Port history is created on the src switch
+  
+  > When: Execute port UP on the src switch
+  
+  > Then: Port history is updated on the src switch
+  
+  > And: Port history on the dst switch is not empty when link is direct
+  
+  > And: Port history on the src switch is also available using default timeline
+  
+* Port history should not be returned in case timeline is incorrect (timeBefore > timeAfter)
+  
+  > Given: A direct link with port history
+  
+  > When: Get port history on the src switch for incorrect timeline
+  
+  > Then: Port history is NOT returned
+  
+* Port history should not be returned in case port/switch have never existed
+  
+  > When: Try to get port history for incorrect port and switch
+  
+  > Then: Port history is empty
+  
+* Port history is available when switch is DEACTIVATED
+  
+  > Given: A direct link
+  
+  > When: Execute port DOWN/UP on the src switch
+  
+  > And: Deactivate the src switch
+  
+  > Then: Port history on the src switch is still available
+  
+* System shows antiflap statistic in the ANTI_FLAP_DEACTIVATED event when antiflap is deactivated before collecting ANTI_FLAP_PERIODIC_STATS
+  
+  > Given: A direct link
+  
+  > When: Execute port DOWN on the src switch for activating antiflap
+  
+  > And: Generate antiflap statistic
+  
+  > Then: Antiflap statistic is available in port history inside the ANTI_FLAP_DEACTIVATED event
+  
+#### PortProperties
+Some switch ports should not be used in network discovery process.
+By default all ports on all switches are available for discovery.
+Admin has ability to enable/disable discovery on a specific port on a switch using Northbound REST API.
+
+This spec assumes that port discovery property is enabled for all available ports.
+
+* Able to manipulate port properties
+  
+  > Given: A port with port properties
+  
+  > When: Update port discovery property
+  
+  > Then: Correct response is returned
+  
+  > And: Port discovery property is really updated
+  
+* Informative error is returned when trying to get/update port properties with non-existing switch
+  
+  > When: Try to get port properties info for non-existing switch
+  
+  > Then: Human readable error is returned
+  
+  > When: Try to update port discovery property for non-existing switch
+  
+  > Then: Human readable error is returned
+  
+* Informative error is returned when trying to update port properties with non-existing port number
+  
+  > When: Try to get port properties info for non-existing port
+  
+  > Then: No error, default port propreties information is returned
+  
+  > When: Try to update port discovery property for non-existing port
+  
+  > Then: Human readable error is returned
+  
+* System doesn't discover link when port discovery property is disabled
+  
+  > Given: A deleted link
+  
+  > When: Disable port discovery property on the src and dst switches
+  
+  > And: Bring port up on the src switch
+  
+  > Then: Link is not detected
+  
+  > When: Deactivate/activate src switch
+  
+  > Then: Link is still not detected
+  
+  > When: Enable port discovery property on the src switch
+  
+  > Then: Link is detected and status of one-way ISL is FAILED
+  
+  > When: Enable port discovery property on the dst switch
+  
+  > Then: Link status is changed to DISCOVERED
+  
+* Link is stopped from being discovered after disabling port discovery property
+  
+  > Given: An active link
+  
+  > When: Disable port discovery property on the dst switch
+  
+  > Then: One-way ISL status is changed to FAILED
+  
+  > When: Enable port discovery property on the dst switch
+  
+  > Then: Link state is changed to DISCOVERED
+  
+#### SwitchActivation
+
+* Missing flow rules/meters are installed on a new switch before connecting to the controller
+  
+  > Given: A switch with missing flow rules/meters and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Missing flow rules/meters were synced during switch activation
+  
+* Excess transitVlanRules/meters are synced from a new switch before connecting to the controller
+  
+  > Given: A switch with excess rules/meters and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Excess meters/rules were synced during switch activation
+  
+* Excess vxlanRules/meters are synced from a new switch before connecting to the controller
+  
+  > Given: A switch with excess rules/meters and not connected to the controller
+  
+  > When: Connect the switch to the controller
+  
+  > Then: Excess meters/rules were synced during switch activation
+  
+* New connected switch is properly discovered with related ISLs in a reasonable time
+  
+  > Given: Disconnect one of the switches and remove it from DB. Pretend this switch never existed
+  
+  > When: New switch connects
+  
+  > Then: Switch is activated
+  
+  > And: Related ISLs are discovered
+  
+#### SwitchDelete
+
+* Unable to delete a nonexistent switch
+  
+  > When: Try to delete a nonexistent switch
+  
+  > Then: Get 404 NotFound error
+  
+* Unable to delete an active switch
+  
+  > Given: An active switch
+  
+  > When: Try to delete the switch
+  
+  > Then: Get 400 BadRequest error because the switch must be deactivated first
+  
+* Unable to delete an inactive switch with active ISLs
+  
+  > Given: An inactive switch with ISLs
+  
+  > When: Try to delete the switch
+  
+  > Then: Get 400 BadRequest error because the switch has ISLs
+  
+* Unable to delete an inactive switch with inactive ISLs (ISL ports are down)
+  
+  > Given: An inactive switch with ISLs
+  
+  > When: Try to delete the switch
+  
+  > Then: Get 400 BadRequest error because the switch has ISLs
+  
+* Unable to delete an inactive switch with a #flowType flow assigned
+  
+  > Given: A flow going through a switch
+  
+  > When: Deactivate the switch
+  
+  > And: Try to delete the switch
+  
+  > Then: Got 400 BadRequest error because the switch has the flow assigned
+  
+* Able to delete an inactive switch without any ISLs
+  
+  > Given: An inactive switch without any ISLs
+  
+  > When: Try to delete the switch
+  
+  > Then: The switch is actually deleted
+  
+* Able to delete an inactive switch with connected devices
+  
+  > Given: An inactive switch without any ISLs but with connected devices
+  
+  > When: Try to delete the switch
+  
+  > Then: The switch is actually deleted
+  
+* Able to delete an active switch with active ISLs if using force delete
+  
+  > Given: An active switch with active ISLs
+  
+  > When: Try to force delete the switch
+  
+  > Then: The switch is actually deleted
+  
+  > Cleanup: Restore the switch, ISLs and reset costs
+  
+#### SwitchesFlowsV2
+Verifies feature to retrieve list of flows passing the switch grouped by port number. Details: #5015
+
+* System allows to get flows on particular ports on switch(several flows on the same port)
+  
+  > Given: Y-Flow subflow which starts on switch
+  
+  > And: List of the ports that subflow uses on switch, received from flow path
+  
+  > When: Get all flows on the switch ports used by subflow under test
+  
+  > Then: Each port in response has information about subflow
+  
+  > And: Used port on shared endpoint shows both sub-flows
+  
+* System allows to get flows on particular ports on switch
+  
+  > Given: Y-Flow subflow which ends on switch that is not in the path of another sub-flow or regular flow
+  
+  > And: List of the ports that subflow uses on switch, received from flow path
+  
+  > When: Get all flows on the switch ports used by subflow under test
+  
+  > Then: Each port in response has information about the subflow
+  
+* System allows to get a flow that #switchRole switch
+  
+  > Given: Flow that #switchRole switch
+  
+  > When: Get all flows going through the switch
+  
+  > Then: The created flows (including both y-flow subflows) are in the response list from the switch
+  
+* System allows to get a flow which protected path that goes through switch
+  
+  > Given: Flow which protected path goes through switch
+  
+  > When: Get all flows going through the switch
+  
+  > Then: The flow's protected path is in the response list from the switch
+  
+* Mirror sink endpoint port is not listed in list of the ports used
+  
+  > Given: Switch with flow on it and a free port
+  
+  > When: Create mirror point on switch with sink pointing to free port
+  
+  > Then: Mirror sink endpoint port is not listed in the ports list
+  
+* Empty list is returned if none of requested ports is busy with any flow
+  
+  > Given: Switch with flow on it and ports this flow uses
+  
+  > When: Request flows on several unused ports
+  
+  > Then: Response is empty, but without errors
+  
+* One-switch Y-Flow subflows are listed in flows list
+  
+  > Given: One switch Y-Flow
+  
+  > When: Request flows on switch
+  
+  > Then: Ports used by subflows on the switch are in response
+  
+#### Switches
+
+#### SwitchFailures
+This spec verifies different situations when Kilda switches suddenly disconnect from the controller.
+Note: For now it is only runnable on virtual env due to no ability to disconnect hardware switches
+
+* ISL is still able to properly fail even if switches have reconnected
+  
+  > Given: A flow
+  
+  > When: Two neighbouring switches of the flow go down simultaneously
+  
+  > And: ISL between those switches looses connection
+  
+  > And: Switches go back up
+  
+  > Then: ISL still remains up right before discovery timeout should end
+  
+  > And: ISL fails after discovery timeout
+  
+  > And: The flow goes down OR changes path to avoid failed ISL after reroute timeout
+  
+* System is able to finish the reroute if switch blinks in the middle of it
+  
+  > Given: A flow
+  
+  > When: Current path breaks and reroute starts
+  
+  > And: Switch reconnects in the middle of reroute
+  
+  > Then: Flow reroute is successful
+  
+  > And: Blinking switch has no rule anomalies
+  
+  > And: Flow validation is OK
+  
+* System can handle situation when switch reconnects while flow is being created
+  
+  > When: Start creating a flow between switches and lose connection to src before rules are set
+  
+  > Then: Flow eventually goes DOWN
+  
+  > And: Flow has no path associated
+  
+  > And: Dst switch validation shows no missing rules
+  
+  > When: Try to validate flow
+  
+  > Then: Error is returned, explaining that this is impossible for DOWN flows
+  
+  > When: Switch returns back UP
+  
+  > Then: Flow is still down, because ISLs had not enough time to fail, so no ISLs are discovered and no reroute happen
+  
+  > When: Reroute the flow
+  
+  > Then: Flow is rerouted and in UP state
+  
+  > And: Has a path now
+  
+  > And: Can be validated
+  
+  > And: Flow can be removed
+  
+#### SwitchMaintenance
+
+* Maintenance mode can be set/unset for a particular switch
+  
+  > Given: An active switch
+  
+  > When: Set maintenance mode for the switch
+  
+  > Then: Maintenance flag for the switch is really set
+  
+  > And: Maintenance flag for all ISLs going through the switch is set as well
+  
+  > And: Cost for ISLs is not changed
+  
+  > When: Unset maintenance mode from the switch
+  
+  > Then: Maintenance flag for the switch is really unset
+  
+  > And: Maintenance flag for all ISLs going through the switch is unset as well
+  
+  > And: Cost for ISLs is not changed
+  
+* Flows can be evacuated (rerouted) from a particular switch(several Isls are in use) when setting maintenance mode for it
+  
+  > Given: Two active not neighboring switches and a switch to be maintained
+  
+  > And: Create a Flow going through these switches
+  
+  > And: Create an additional Flow that has the same intermediate switch, but other ISLs are involved into a path
+  
+  > When: Set maintenance mode without flows evacuation flag for some intermediate switch involved in flow paths
+  
+  > Then: Flows are not evacuated (rerouted) and have the same paths
+  
+  > When: Set maintenance mode again with flows evacuation flag for the same switch
+  
+  > Then: Flows are evacuated (rerouted)
+  
+  > And: Switch under maintenance is not involved in new flow paths
+  
+* Both Y-Flow and Flow can be evacuated (rerouted) from a particular switch when setting maintenance mode for it
+  
+  > Given: Switch triplet has been selected
+  
+  > And: Create a Y-Flow going through selected switches and has intermediate switch in a path
+  
+  > And: Two active not neighboring switches and preferable path with intermediate switch
+  
+  > And: Create a Flow going through these switches
+  
+  > When: Set maintenance mode without flows evacuation flag for some intermediate switch involved in flow paths
+  
+  > Then: Both Flow and Y-Flow are not evacuated (rerouted) and have the same paths
+  
+  > When: Set maintenance mode again with flows evacuation flag for the same switch
+  
+  > Then: Both Flow and Y-Flow are evacuated (rerouted)
+  
+  > And: Switch under maintenance is not involved in new flow paths
+  
+* Link discovered by a switch under maintenance is marked as maintained
+  
+  > Given: An active switch with an active link
+  
+  > And: Bring port down on the switch to fail the link
+  
+  > And: Delete the link
+  
+  > When: Set maintenance mode for the switch
+  
+  > And: Bring port up to discover the deleted link
+  
+  > Then: The link is discovered and marked as maintained
+  
+#### SwitchPortConfig
+Verify that Kilda allows to properly control port state on switches (bring ports up or down).
+
+* Able to bring ISL-busy port down/up on an #isl.srcSwitch.ofVersion switch #isl.srcSwitch.hwSwString
+  
+  > When: Bring port down on the switch
+  
+  > Then: Port failure is logged in TSDB
+  
+  > When: Bring port up on the switch
+  
+  > Then: Port UP event is logged in TSDB
+  
+* Able to bring ISL-free port down/up on #sw.hwSwString()
+  
+  > When: Bring port down on the switch
+  
+  > Then: Port is really DOWN
+  
+  > When: Bring port up on the switch
+  
+  > Then: Port is really UP
+  
+#### SwitchSync
+
+#### SwitchValidationSingleSwFlow
+This test suite checks the switch validate feature on a single flow switch.
+Description of fields:
+- missing - those meters/rules, which are NOT present on a switch, but are present in db
+- misconfigured - those meters which have different value (on a switch and in db) for the same parameter
+- excess - those meters/rules, which are present on a switch, but are NOT present in db
+- proper - meters/rules values are the same on a switch and in db
+
+* Switch validation is able to store correct information on a #switchType switch in the 'proper' section
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Two meters are automatically created.
+  
+  > And: The correct info is stored in the 'proper' section
+  
+  > And: Created rules are stored in the 'proper' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'misconfigured' section on a #switchType switch
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Change bandwidth for the created flow directly in DB
+  
+  > Then: Meters info is moved into the 'misconfigured' section
+  
+  > And: Reason is specified why meters are misconfigured
+  
+  > And: The rest fields are empty
+  
+  > And: Created rules are still stored in the 'proper' section
+  
+  > And: Flow validation shows discrepancies
+  
+  > When: Reset meters for the flow
+  
+  > Then: Misconfigured meters are reinstalled according to the new bandwidth and moved into the 'proper' section
+  
+  > And: Flow validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'missing' section on a #switchType switch
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Remove created meter
+  
+  > Then: Meters info/rules are moved into the 'missing' section
+  
+  > And: The rest fields are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect meter info into the 'excess' section on a #switchType switch
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > Then: Rules and meters are created
+  
+  > When: Update meterId for created flow directly via db
+  
+  > Then: Origin meters are moved into the 'excess' section
+  
+  > And: Updated meters are stored in the 'missing' section
+  
+  > And: Rules still exist in the 'proper' section
+  
+  > When: Delete the flow
+  
+  > And: Delete excess meters
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect rule info into the 'missing' section on a #switchType switch
+  
+  > Given: Select a #switchType switch and retrieve default meters
+  
+  > When: Create a flow
+  
+  > And: Delete created rules
+  
+  > Then: Rule info is moved into the 'missing' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects missing rules, then installs them
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Switch validation is able to detect rule/meter info into the 'excess' section on a #switchType switch
+  
+  > Given: Select a #switchType switch and no meters/rules exist on a switch
+  
+  > When: Create excess rules/meter directly via kafka
+  
+  > Then: System detects created rules/meter as excess rules
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters, then deletes them
+  
+  > And: Switch validation doesn't complain about excess rules and meters
+  
+  > Cleanup: 
+  
+* Able to validate and sync a #switchType switch having missing rules of single-port single-switch flow
+  
+  > Given: A single-port single-switch flow
+  
+  > When: Remove flow rules from the switch, so that they become missing
+  
+  > Then: Switch validation shows missing rules
+  
+  > When: Synchronize switch
+  
+  > Then: Switch validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Switch validation returns empty sections
+  
+#### SwitchValidation
+This test suite checks the switch validate feature followed by switch synchronization for different type
+of rules and different rules states.
+Rules states: excess, missing, proper.
+Rule types: ingress, egress, transit, special (protected path rules, connected devices rules etc.)
+Note that 'default' rules are not covered by this spec.
+Description of fields:
+- missing - those meters/rules, which are NOT present on a switch, but are present in db
+- misconfigured - those meters which have different value (on a switch and in db) for the same parameter
+- excess - those meters/rules, which are present on a switch, but are NOT present in db
+- proper - meters/rules values are the same on a switch and in db
+
+* Able to validate and sync a terminating switch with proper rules and meters
+  
+  > Given: A flow
+  
+  > Expect: Validate switch for src and dst contains expected meters data in 'proper' section
+  
+  > And: The rest fields in the 'meter' section are empty
+  
+  > And: Created rules are stored in the 'proper' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > And: Able to perform switch sync which does nothing
+  
+  > When: Delete the flow
+  
+  > Then: Switch validate request returns only default rules information
+  
+* Able to validate and sync a transit switch with proper rules and no meters
+  
+  > Given: Two active not neighboring switches
+  
+  > When: Create an intermediate-switch flow
+  
+  > Then: The intermediate switch does not contain any information about meter
+  
+  > And: Rules are stored in the 'proper' section on the transit switch
+  
+  > And: Able to perform switch sync which does nothing
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate switch with 'misconfigured' meters
+  
+  > When: Create a flow
+  
+  > And: Change bandwidth for the created flow directly in DB so that system thinks the installed meter is misconfigured
+  
+  > And: Validate src and dst switches
+  
+  > Then: Meters info is moved into the 'misconfigured' section
+  
+  > And: Reason is specified why meter is misconfigured
+  
+  > And: The rest fields of 'meter' section are empty
+  
+  > And: Created rules are still stored in the 'proper' section
+  
+  > And: Flow validation shows discrepancies
+  
+  > When: Restore correct bandwidth via DB
+  
+  > Then: Misconfigured meters are moved into the 'proper' section
+  
+  > And: Flow validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing ingress rule + meter
+  
+  > When: Create a flow
+  
+  > And: Remove created meter on the srcSwitch
+  
+  > Then: Meters info/rules are moved into the 'missing' section on the srcSwitch
+  
+  > And: Meters info/rules are NOT moved into the 'missing' section on the dstSwitch
+  
+  > When: Synchronize switch with missing rule and meter
+  
+  > Then: Repeated validation shows no missing entities
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing ingress rule (unmetered)
+  
+  > When: Create a flow
+  
+  > And: Remove ingress rule on the srcSwitch
+  
+  > Then: Ingress rule is moved into the 'missing' section on the srcSwitch
+  
+  > When: Synchronize switch with missing unmetered rule
+  
+  > Then: Repeated validation shows no missing entities
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing transit rule
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Delete created rules on the transit
+  
+  > Then: Rule info is moved into the 'missing' section
+  
+  > When: Synchronize the switch
+  
+  > Then: Repeated validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+* Able to validate and sync a switch with missing egress rule
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Delete created rules on the srcSwitch
+  
+  > Then: Rule info is moved into the 'missing' section on the srcSwitch
+  
+  > And: Rule info is NOT moved into the 'missing' section on the dstSwitch and transit switches
+  
+  > When: Synchronize the switch
+  
+  > Then: Repeated validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+* Able to validate and sync an excess ingress/egress/transit rule + meter
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Create excess rules on switches
+  
+  > Then: Switch validation shows excess rules and store them in the 'excess' section
+  
+  > And: Excess meter is shown on the srcSwitch only
+  
+  > When: Try to synchronize every involved switch
+  
+  > Then: System deletes excess rules and meters
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+  > Cleanup: 
+  
+* Able to validate and sync a switch with missing 'vxlan' ingress/transit/egress rule + meter
+  
+  > Given: Two active not neighboring VXLAN supported switches
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Remove required rules and meters from switches
+  
+  > Expect: Switch validation shows missing rules and meters on every related switch
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System installs missing rules and meters
+  
+  > And: Switch validation doesn't complain about missing rules and meters
+  
+  > And: Rules are synced correctly
+  
+* Able to validate and sync a missing 'protected path' egress rule
+  
+  > Given: A flow with protected path
+  
+  > Expect: Upon validation all rules are stored in the 'proper' section
+  
+  > When: Delete rule of protected path on the srcSwitch (egress)
+  
+  > Then: Deleted rule is moved to the 'missing' section on the srcSwitch
+  
+  > And: Rest switches are not affected by deleting the rule on the srcSwitch
+  
+  > When: Synchronize switch with a missing protected path egress rule
+  
+  > Then: Switch validation no longer shows missing rules
+  
+* Able to validate and sync a missing 'connected device' #data.descr rule
+  
+  > Given: A flow with enabled connected devices
+  
+  > Expect: Switch validation puts connected device lldp rule into 'proper' section
+  
+  > When: Remove the connected device rule
+  
+  > Then: Switch validation puts connected device rule into 'missing' section
+  
+  > When: Synchronize the switch
+  
+  > Then: Switch validation no longer shows any discrepancies in rules nor meters
+  
+  > When: Delete the flow
+  
+  > Then: Switch validation is empty
+  
+#### SwitchValidationV2
+This test suite checks the switch validate feature followed by switch synchronization for different type
+of rules and different rules states.
+Rules states: excess, missing, proper.
+Rule types: ingress, egress, transit, special (protected path rules, connected devices rules etc.)
+Note that 'default' rules are not covered by this spec.
+Description of fields:
+- missing - those meters/rules, which are NOT present on a switch, but are present in db
+- misconfigured - those meters which have different value (on a switch and in db) for the same parameter
+- excess - those meters/rules, which are present on a switch, but are NOT present in db
+- proper - meters/rules values are the same on a switch and in db
+
+* Able to validate and sync a terminating switch with proper rules and meters
+  
+  > Given: A flow
+  
+  > Expect: Validate switch for src and dst contains expected meters data in 'proper' section
+  
+  > And: The rest fields in the 'meter' section are empty
+  
+  > And: Created rules are stored in the 'proper' section
+  
+  > And: The rest fields in the 'rule' section are empty
+  
+  > And: Able to perform switch sync which does nothing
+  
+  > When: Delete the flow
+  
+  > Then: Switch validate request returns only default rules information
+  
+* Able to validate and sync a transit switch with proper rules and no meters
+  
+  > Given: Two active not neighboring switches
+  
+  > When: Create an intermediate-switch flow
+  
+  > Then: The intermediate switch does not contain any information about meter
+  
+  > And: Rules are stored in the 'proper' section on the transit switch
+  
+  > And: Able to perform switch sync which does nothing
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate switch with 'misconfigured' meters
+  
+  > When: Create a flow
+  
+  > And: Change bandwidth for the created flow directly in DB so that system thinks the installed meter is misconfigured
+  
+  > And: Validate src and dst switches
+  
+  > Then: Meters info is moved into the 'misconfigured' section
+  
+  > And: Reason is specified why meter is misconfigured
+  
+  > And: The rest fields of 'meter' section are empty
+  
+  > And: Created rules are still stored in the 'proper' section
+  
+  > And: Flow validation shows discrepancies
+  
+  > When: Restore correct bandwidth via DB
+  
+  > Then: Misconfigured meters are moved into the 'proper' section
+  
+  > And: Flow validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing ingress rule + meter
+  
+  > When: Create a flow
+  
+  > And: Remove created meter on the srcSwitch
+  
+  > Then: Meters info/rules are moved into the 'missing' section on the srcSwitch
+  
+  > And: Meters info/rules are NOT moved into the 'missing' section on the dstSwitch
+  
+  > When: Synchronize switch with missing rule and meter
+  
+  > Then: Repeated validation shows no missing entities
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing ingress rule (unmetered)
+  
+  > When: Create a flow
+  
+  > And: Remove ingress rule on the srcSwitch
+  
+  > Then: Ingress rule is moved into the 'missing' section on the srcSwitch
+  
+  > When: Synchronize switch with missing unmetered rule
+  
+  > Then: Repeated validation shows no missing entities
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections
+  
+* Able to validate and sync a switch with missing transit rule
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Delete created rules on the transit
+  
+  > Then: Rule info is moved into the 'missing' section
+  
+  > When: Synchronize the switch
+  
+  > Then: Repeated validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+* Able to validate and sync a switch with missing egress rule
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Delete created rules on the srcSwitch
+  
+  > Then: Rule info is moved into the 'missing' section on the srcSwitch
+  
+  > And: Rule info is NOT moved into the 'missing' section on the dstSwitch and transit switches
+  
+  > When: Synchronize the switch
+  
+  > Then: Repeated validation shows no discrepancies
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+* Able to validate and sync an excess ingress/egress/transit rule + meter
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > When: Create excess rules on switches
+  
+  > Then: Switch validation shows excess rules and store them in the 'excess' section
+  
+  > And: Excess meter is shown on the srcSwitch only
+  
+  > When: Try to synchronize every involved switch
+  
+  > Then: System deletes excess rules and meters
+  
+  > When: Delete the flow
+  
+  > Then: Check that the switch validate request returns empty sections on all involved switches
+  
+  > Cleanup: 
+  
+* Able to validate and sync a switch with missing 'vxlan' ingress/transit/egress rule + meter
+  
+  > Given: Two active not neighboring VXLAN supported switches
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Remove required rules and meters from switches
+  
+  > Expect: Switch validation shows missing rules and meters on every related switch
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System installs missing rules and meters
+  
+  > And: Switch validation doesn't complain about missing rules and meters
+  
+  > And: Rules are synced correctly
+  
+* Able to validate and sync a missing 'protected path' egress rule
+  
+  > Given: A flow with protected path
+  
+  > Expect: Upon validation all rules are stored in the 'proper' section
+  
+  > When: Delete rule of protected path on the srcSwitch (egress)
+  
+  > Then: Deleted rule is moved to the 'missing' section on the srcSwitch
+  
+  > And: Rest switches are not affected by deleting the rule on the srcSwitch
+  
+  > When: Synchronize switch with a missing protected path egress rule
+  
+  > Then: Switch validation no longer shows missing rules
+  
+* Able to validate and sync a missing 'connected device' #data.descr rule
+  
+  > Given: A flow with enabled connected devices
+  
+  > Expect: Switch validation puts connected device lldp rule into 'proper' section
+  
+  > When: Remove the connected device rule
+  
+  > Then: Switch validation puts connected device rule into 'missing' section
+  
+  > When: Synchronize the switch
+  
+  > Then: Switch validation no longer shows any discrepancies in rules nor meters
+  
+  > When: Delete the flow
+  
+  > Then: Switch validation is empty
+  
+* Able to filter results using request query, and asExpected field verification
+  
+  > Given: Create a flow
+  
+  > When: Perform result filtering
+  
+  > And: Result contains only included sections
+  
+  > Then: Delete the flow
+  
+  > And: Check that the switch validate request returns empty sections
+  
+* Able to validate switch using #apiVersion API when GRPC is down
+  
+  > Given: Random switch without LAG feature enabled
+  
+  > And: GRPC container is down
+  
+  > And: Switch has a new feature artificially added directly to DB
+  
+  > When: Validate switch
+  
+  > Then: Validation is successful
+  
+  > Cleanup: 
+  
 
 ***
+#### ISL-related   
+***
+
+#### Bfd
+BFD stands for Bidirectional Forwarding Detection. For now tested only on Noviflow switches. 
+Main purpose is to detect ISL failure on switch level, which is times faster than a regular 
+controller-involved discovery mechanism
+
+* Able to create a valid BFD session between two Noviflow switches
+  
+  > Given: An a-switch ISL between two Noviflow switches with BFD and RTL
+  
+  > When: Create a BFD session on the ISL without props
+  
+  > Then: Response reflects the requested bfd session with default prop values
+  
+  > And: Link reflects that bfd is up
+  
+  > And: Get link bfd API shows bfd props for link src/dst
+  
+  > When: Interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL immediately gets failed because bfd has higher priority than RTL
+  
+  > And: Cost of ISL is unchanged and round trip latency status is ACTIVE
+  
+  > When: Restore connection
+  
+  > Then: ISL is rediscovered and bfd status is 'up'
+  
+  > When: Remove existing BFD session
+  
+  > Then: Bfd field is removed from isl
+  
+  > And: Get BFD API shows '0' values in props
+  
+  > When: Interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL fails ONLY after discovery timeout
+  
+* Reacting on BFD events can be turned on/off by a feature toggle
+  
+  > Given: An a-switch ISL between two Noviflow switches with BFD enabled
+  
+  > When: Set BFD toggle to 'off' state
+  
+  > And: Interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL does not get FAILED immediately
+  
+  > And: ISL fails after discovery timeout
+  
+  > When: Set BFD toggle back to 'on' state and restore the ISL
+  
+  > And: Again interrupt ISL connection by breaking rule on a-switch
+  
+  > Then: ISL immediately gets failed
+  
+* Deleting a failed BFD link also removes the BFD session from it
+  
+  > Given: An inactive a-switch link with BFD session
+  
+  > When: Delete the link
+  
+  > And: Discover the removed link again
+  
+  > Then: Discovered link shows no bfd session
+  
+  > And: Acts like there is no BFD session (fails only after discovery timeout)
+  
+* System is able to rediscover failed link after deleting BFD session
+  
+  > Given: An interrupted a-switch ISL with BFD session
+  
+  > When: Remove existing BFD session
+  
+  > And: Restore connection
+  
+  > Then: ISL is rediscovered
+  
+* Able to create/update BFD session with custom properties
+  
+  > Given: An ISL between two Noviflow switches
+  
+  > When: Create bfd session with custom properties
+  
+  > Then: 'get ISL' and 'get BFD' api reflect the changes
+  
+  > When: Update bfd session with custom properties
+  
+  > Then: 'get ISL' and 'get BFD' api reflect the changes
+  
+* Unable to create bfd with #data.descr
+  
+  > Given: An ISL between two Noviflow switches
+  
+  > When: Try enabling bfd with forbidden properties
+  
+  > Then: Error is returned
+  
+* Able to CRUD BFD sessions using v1 API
+  
+  > Given: An ISL between two Noviflow switches
+  
+  > When: Create a BFD session using v1 API
+  
+  > Then: Response reports successful installation of the session
+  
+  > And: Link reflects that bfd is up
+  
+  > And: Get link bfd API shows default bfd props for link src/dst
+  
+  > When: Disable bfd using v1 API
+  
+  > Then: Response reports successful de-installation of the session
+  
+  > And: Link reflects that bfd is removed
+  
+  > And: Get link bfd API shows 'zero' bfd props for link src/dst
+  
+#### IslMinPortSpeed
+Minimal port speed value is chosen for ISL capacity.
+Sometimes an ISL have different port speed on its edges.
+In that case, we need to set ISL capacity and all bandwidth parameters according to minimal speed value.
+Eg. 10G on one side, and 1G on another side, the ISL should have a 1G capacity.
+
+* System sets min port speed for isl capacity
+  
+  > Given: Two ports with different port speed
+  
+  > When: Replug one end of the connected link to the destination switch(isl.srcSwitchId -> newDst.srcSwitchId)
+  
+  > Then: Max bandwidth of new ISL is equal to the minimal port speed
+  
+#### IslReplug
+Verify scenarios around replugging ISLs between different switches/ports.
+
+* Round-trip ISL status changes to MOVED when replugging it into another switch
+  
+  > Given: A connected a-switch link, round-trip-enabled
+  
+  > And: A non-connected a-switch link with round-trip support
+  
+  > When: Replug one end of the connected link to the not connected one
+  
+  > Then: Replugged ISL status changes to MOVED
+  
+  > And: Round trip status is not ACTIVE for the 'moved' ISL in both directions
+  
+  > And: New ISL becomes DISCOVERED
+  
+  > When: Replug the link back where it was
+  
+  > Then: Original ISL becomes DISCOVERED again
+  
+  > And: Replugged ISL status changes to MOVED
+  
+  > When: Remove the MOVED ISL
+  
+  > Then: Moved ISL is removed
+  
+  > And: The src and dst switches of the isl pass switch validation
+  
+* ISL status changes to MOVED when replugging ISL into another switch
+  
+  > Given: A connected a-switch link
+  
+  > And: A non-connected a-switch link
+  
+  > When: Replug one end of the connected link to the not connected one
+  
+  > Then: Replugged ISL status changes to MOVED
+  
+  > And: New ISL becomes DISCOVERED
+  
+  > When: Replug the link back where it was
+  
+  > Then: Original ISL becomes DISCOVERED again
+  
+  > And: Replugged ISL status changes to MOVED
+  
+  > When: Remove the MOVED ISL
+  
+  > Then: Moved ISL is removed
+  
+  > And: The src and dst switches of the isl pass switch validation
+  
+* New potential self-loop ISL (the same port on the same switch) is not getting discovered when replugging
+  
+  > Given: A connected a-switch link
+  
+  > When: Replug one end of the link into 'itself'
+  
+  > Then: Replugged ISL status changes to FAILED
+  
+  > And: The potential self-loop ISL is not present in the list of ISLs
+  
+  > When: Replug the link back where it was
+  
+  > Then: Original ISL becomes DISCOVERED again
+  
+  > Cleanup: 
+  
+* New potential self-loop ISL (different ports on the same switch) is not getting discovered when replugging
+  
+  > Given: Two a-switch links on a single switch
+  
+  > When: Plug an ISL between two ports on the same switch
+  
+  > Then: The potential self-loop ISL is not present in the list of ISLs (wait for discovery interval)
+  
+  > And: Self-loop rule packet counter is incremented and logged in tsdb
+  
+  > Cleanup: 
+  
+* User is able to replug ISL with enabled BFD, receive new ISL, enable bfd on it and replug back
+  
+  > Given: An ISL with BFD and ability to replug
+  
+  > When: Replug a bfd-enabled link to some other free port
+  
+  > Then: Old ISL becomes Moved, new ISL is discovered
+  
+  > And: Bfd on Moved ISL reports 'down' status
+  
+  > When: Turn on BFD for new ISL
+  
+  > Then: BFD is turned on according to getLink API
+  
+  > When: Replug a new link back where it was before
+  
+  > Then: Initial ISL becomes Discovered again, replugged ISL becomes Moved
+  
+  > And: Bfd on Moved ISL reports 'down' status
+  
+  > And: Bfd on Discovered ISL reports 'up' status
+  
+
+#### LinkMaintenance
+
+* Maintenance mode can be set/unset for a particular link
+  
+  > Given: An active link
+  
+  > When: Set maintenance mode for the link
+  
+  > Then: Maintenance flag for forward and reverse ISLs is really set
+  
+  > And: Cost for ISLs is not changed
+  
+  > When: Unset maintenance mode from the link
+  
+  > Then: Maintenance flag for forward and reverse ISLs is really unset
+  
+  > And: Cost for ISLs is changed to the default value
+  
+* Flows can be evacuated (rerouted) from a particular link when setting maintenance mode for it
+  
+  > Given: Two active not neighboring switches with two possible paths at least
+  
+  > And: Create a couple of flows going through these switches
+  
+  > When: Set maintenance mode without flows evacuation flag for the first link involved in flow paths
+  
+  > Then: Flows are not evacuated (rerouted) and have the same paths
+  
+  > When: Set maintenance mode again with flows evacuation flag for the same link
+  
+  > Then: Flows are evacuated (rerouted)
+  
+  > And: Link under maintenance is not involved in new flow paths
+  
+* Y-Flows can be evacuated (rerouted) from a particular link when setting maintenance mode for it
+  
+  > Given: Switch triplet with two possible paths at least for non-neighbouring switches
+  
+  > And: Create Y-Flows going through selected switch triplet
+  
+  > When: Set maintenance mode without flows evacuation flag for the first link involved in flow paths
+  
+  > Then: Y-Flows are not evacuated (rerouted) and have the same paths
+  
+  > When: Set maintenance mode again with flows evacuation flag for the same link
+  
+  > Then: Y-Flows are evacuated (rerouted) and link under maintenance is not involved in new flow paths
+  
+  > And: Link under maintenance is not involved in new Y-Flow paths
+  
+* Both Y-Flow and Flow can be evacuated (rerouted) from a particular link when setting maintenance mode for it
+  
+  > Given: Switch triplet with active switches
+  
+  > And: Create Y-Flows going through selected switch triplet
+  
+  > And: Switch pair has been selected based on Y-Flow used Isl
+  
+  > And: Create Flow going through selected switch pair
+  
+  > When: Set maintenance mode without flows evacuation flag for the first link involved in flow paths
+  
+  > Then: Both Y-Flow and Flow are not evacuated (rerouted) and have the same paths
+  
+  > When: Set maintenance mode again with flows evacuation flag for the same link
+  
+  > Then: Both Y-Flow and Flow are evacuated (rerouted)
+  
+  > And: Link under maintenance is not involved in new flow paths
+  
+* Flows are rerouted to a path with link under maintenance when there are no other paths available
+  
+  > Given: Two active not neighboring switches with two possible paths at least
+  
+  > And: Create a couple of flows going through these switches
+  
+  > And: Make only one alternative path available for both flows
+  
+  > And: Set maintenance mode for the first link involved in alternative path
+  
+  > When: Force flows to reroute by bringing port down on the source switch
+  
+  > Then: Flows are rerouted to alternative path with link under maintenance
+  
+#### LinkProperties
+
+* Link props are created with empty values when sending an invalid link props key
+  
+  > When: Send link property request with invalid character
+  
+  > Then: Response states that operation succeeded
+  
+  > And: Link props are created but with empty values
+  
+* Unable to create link property with invalid switchId format
+  
+  > When: Try creating link property with invalid switchId format
+  
+  > Then: Response with error is received
+  
+* Unable to create link property with non-numeric value for #key
+  
+  > When: Try creating link property with non-numeric values
+  
+  > Then: Human readable error is returned
+  
+* Searching for link props with #data.descr
+  
+  > Given: Preparing system for the following search
+  
+  > When: Get link properties with search query
+  
+  > Then: Returned props list match expected
+  
+  > Cleanup: 
+  
+* Updating cost, max bandwidth and description via link props actually updates cost, max bandwidth and description on ISLs
+  
+  > Given: An active ISL
+  
+  > When: Create link props of ISL to update cost and max bandwidth on the forward and reverse directions
+  
+  > Then: Cost on forward and reverse ISLs is really updated
+  
+  > And: Max bandwidth and description on forward and reverse ISLs is really updated as well
+  
+  > When: Update link props on the forward direction of ISL to update cost one more time
+  
+  > Then: Forward and reverse directions of the link props are really updated
+  
+  > And: Cost on forward and reverse ISLs is really updated
+  
+  > When: Delete link props
+  
+  > Then: Cost on ISLs is changed to the default value
+  
+  > And: Max bandwidth and description on forward and reverse ISLs is changed to the initial value as well
+  
+* Newly discovered link gets cost and max bandwidth from link props
+  
+  > Given: An active ISL
+  
+  > And: Bring port down on the source switch
+  
+  > And: Delete the link
+  
+  > And: Set cost and max bandwidth on the deleted link via link props
+  
+  > When: Bring port up on the source switch to discover the deleted link
+  
+  > Then: The discovered link gets cost from link props
+  
+  > And: The discovered link gets max bandwidth from link props as well
+  
+#### Link
+
+#### RoundTripIsl
+
+* Isl with round-trip properly changes status after port events(#descr)
+  
+  > Given: Round-trip ISL with a-switch
+  
+  > When: Port down event happens
+  
+  > And: Port up event happens, but traffic goes only in one direction
+  
+  > Then: ISL is not getting discovered
+  
+  > When: Traffic starts to flow in both directions
+  
+  > Then: ISL gets discovered
+  
+* A round trip latency ISL doesn't go down when one switch lose connection to FL
+  
+  > Given: A switch with/without round trip latency ISLs
+  
+  > When: Simulate connection lose between the switch and FL, the switch becomes DEACTIVATED and remains operable
+  
+  > And: Wait discoveryTimeout
+  
+  > Then: All non round trip latency ISLs are FAILED
+  
+  > And: All round trip latency ISLs are still DISCOVERED (the system uses round trip latency status for ISL alive confirmation)
+  
+* A round trip latency ISL goes down when both switches lose connection to FL
+  
+  > Given: A round trip latency ISL
+  
+  > When: Switches lose connection to FL, switches become DEACTIVATED but keep processing packets
+  
+  > Then: The round trip latency ISL is FAILED (because round_trip_status is not available in DB for current ISL on both switches)
+  
+* A round trip latency ISL goes down when the src switch lose connection to FL and round trip latency rule is removed on the dst switch
+  
+  > Given: A round trip latency ISL
+  
+  > And: Round trip status is ACTIVE for the given ISL in both directions
+  
+  > When: Simulate connection lose between the src switch and FL, switches become DEACTIVATED and remain operable
+  
+  > Then: Round trip status for forward direction is not available and ACTIVE in reverse direction
+  
+  > When: Delete ROUND_TRIP_LATENCY_RULE_COOKIE on the dst switch
+  
+  > Then: The round trip latency ISL is FAILED
+  
+  > And: Round trip status is not available for the given ISL in both directions
+  
+  > When: Restore connection between the src switch and FL
+  
+  > Then: Round trip isl is DISCOVERED
+  
+  > And: Round trip status is available for the given ISL in forward direction only
+  
+  > When: Install ROUND_TRIP_LATENCY_RULE_COOKIE on the dst switch
+  
+  > Then: Round trip status is available for the given ISL in both directions
+  
+* A round trip latency ISL goes down when portDiscovery property is disabled on the src/dst ports
+  
+  > Given: A round trip latency ISL
+  
+  > When: Disable portDiscovery on the srcPort
+  
+  > Then: Isl is still DISCOVERED
+  
+  > When: Disable portDiscovery property on the dstPort
+  
+  > Then: Status of the link is changed to FAILED
+  
+  > When: Enable portDiscovery on the src/dst ports
+  
+  > Then: ISL is rediscovered
+  
+* Able to delete failed ISL without force if it was discovered with disabled portDiscovery on a switch
+  
+  > Given: A deleted round trip latency ISL
+  
+  > When: Disable portDiscovery on the srcPort
+  
+  > And: Revive the ISL back (bring switch port up)
+  
+  > Then: The src/dst switches are valid
+  
+  > When: Disable portDiscovery on the dstPort
+  
+  > Then: The ISL is failed
+  
+  > When: Delete the ISL without the 'force' option
+  
+  > Then: The ISL is deleted
+  
+#### UnstableIsl
+
+* ISL is NOT considered 'unstable' due to failing connection between switches (not port down)
+  
+  > Given: ISL going through a-switch with link props created
+  
+  > When: Remove a-switch rules to break link between switches
+  
+  > Then: Status of forward and reverse ISLs becomes 'FAILED'
+  
+  > And: Isl is not being 'unstable'
+  
+  > When: Add a-switch rules to restore connection
+  
+  > Then: Isl is not being 'unstable'
+  
+* ISL is not considered unstable after deactivating/activating switch
+  
+  > Given: A switch that does not support round trip isl latency
+  
+  > And: Cost of related ISLs
+  
+  > When: Deactivate the switch
+  
+  > Then: Switch ISL is not 'unstable'
+  
+  > When: Activate the switch
+  
+  > Then: Switch ISL is not 'unstable'
+  
+* ISL is marked as 'unstable' after port down and system takes it into account during flow creation
+  
+  > Given: Two active neighboring switches with two parallel links
+  
+  > And: Two possible paths for further manipulation with them
+  
+  > And: All alternative paths are unavailable (bring ports down on the srcSwitch)
+  
+  > And: First path is unstable (due to bringing port down/up)
+  
+  > And: Cost of stable path is more preferable than the cost of unstable path (before penalties)
+  
+  > When: Create a flow
+  
+  > Then: Flow is created on the stable path(secondPath)
+  
+  > When: Mark first path as stable(update the 'time_unstable' field in db)
+  
+  > And: Reroute the flow
+  
+  > Then: Flow is rerouted
+  
+***
+#### Flow-related   
+***
+
 
 #### AutoReroute
 Verify different cases when Kilda is supposed to automatically reroute certain flow(s).
