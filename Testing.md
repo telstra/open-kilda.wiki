@@ -31,12 +31,12 @@ This section contains description of all test cases that are currently covered b
 - [SwitchActivation](#switchactivation)
 - [SwitchDelete](#switchdelete)
 - [SwitchesFlowsV2](#switchesflowsv2)
-- Switches
+- [Switches](#switches)
 - [SwitchFailures](#switchfailures)
 - [SwitchMaintenance](#switchmaintenance)
 - [SwitchPortConfig](#switchportconfig)
 - [SwitchProperties](#switchproperties)
-- SwitchSync
+- [SwitchSync](#switchsync)
 - [SwitchValidationSingleSwFlow](#switchvalidationsingleswflow)
 - [SwitchValidation](#switchvalidation)
 - [SwitchValidationV2](#switchvalidationv2)
