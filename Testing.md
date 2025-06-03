@@ -16,7 +16,6 @@ If possible, it is preferable to provide a branch with functional-test that repr
 
 ## Test Cases
 This section contains description of all test cases that are currently covered by automation.
-- [Configuration](#configuration)
 
 **[Switch-related](#switch-related)**
 - [DefaultRules](#defaultrules)
@@ -55,7 +54,7 @@ This section contains description of all test cases that are currently covered b
 
 **[Flow-related](#flow-related)**
 
-| Regular Flow                                    |  Y-Flow| HA-Flow()|
+| Regular Flow                                    |  Y-Flow| HA-Flow |
 | ------------------------------------------------| -------| -------|
 | [AutoReroute](#autoreroute)| [SubFlow](#subflow) | [HaFlowCreate](#haflowcreate)|
 | [AutoRerouteIsolated](#autorerouteisolated) | [YFlowCreate](#yflowcreate) | [HaFlowDiversity](#haflowdiversity)  |
@@ -85,33 +84,56 @@ This section contains description of all test cases that are currently covered b
 | [ThrottlingReroute](#throttlingreroute)
 | [VxlanFlow](#vxlanflow)
 
+**[Server42-related](#server42-related)**
 
+- [Server42IslRtt](#server42islrtt)
+- [Server42FlowRtt](#server42flowrtt)
+- [Server42YFlowRtt](#server42yflowrtt)
+- [Server42HaFlowRtt](#server42haflowrtt)
 
-#### Configuration
-Kilda configuration is a special lever that allows to change default flow encapsulation type while creating.
-This spec assumes that 'transit_vlan' is always default type
+**[Network](#network)**
 
-* System takes into account default flow encapsulation type while creating a flow
-  
-  > When: Create a flow without encapsulation type
-  
-  > Then: Flow is created with current default encapsulation type(transit_vlan)
-  
-  > When: Update default flow encapsulation type
-  
-  > Then: Correct response is returned
-  
-  > And: Kilda configuration is really updated
-  
-  > When: Create a flow without encapsulation type
-  
-  > Then: Flow is created with new default encapsulation type(vxlan)
-  
-* System doesn't allow to update kilda configuration with wrong flow encapsulation type
-  
-  > When: Try to set wrong flow encapsulation type
-  
-  > Then: Human readable error is returned
+- [PathCheck](#pathcheck)
+- [PathComputation](#pathcomputation)
+- [Paths](#paths)
+
+**[Statistics](#statistics)**
+
+- [FlowStat](#yflowstat)
+- [YFlowStat](#yflowstat)
+- [HaFlowStat](#haflowstat)
+- [MflStat](#mlfstat)
+- [SimulateStats](#simulatestats)
+- [Tsdb](#tsdb)
+
+**[Toggles](#toggles)**
+
+- [FeatureToggles](#featuretoggles)
+- [FeatureTogglesV2](#featuretogglesv2)
+
+**[GRPC](#grps)**
+
+- [GrpcCommon](#grpscommon)
+- [License](#license)
+- [LogicalPort](#logicalport)
+- [Log](#log)
+
+**[Logging](#logging)**
+
+- [CheckLogging](#checklogging)
+
+**[Configuration](#configuration)**
+
+- [Configuration](#configuration)
+
+**[Resilience](#resilience)**
+- [Chaos](#chaos)
+- [Contention](#contention)
+- [FloodlightKafkaConnection](#floodlightkafkaconnection)
+- [Retries](#retries)
+- [RetriesIsolated](#retriesisolated)
+- [StormHeavyLoad](#stormHeavyLoad)
+- [StormLcm](#StormLcm)
 
 
 ***
@@ -7679,6 +7701,1728 @@ And make sure that the yFlow rule can be installed by syncSw/syncYFlow endpoints
   
   > Then: Human readable error is returned
   
-
 ***
+#### Server42-related   
+***
+
+#### Server42IslRtt
+
+* ISL RTT stats are ONLY available if both server42_isl_rtt feature toggle is ON and server42_isl_rtt is enabled for switches
+  
+  > Given: An active ISL with both switches having server42
+  
+  > When: Enable server42IslRtt features toggle
+  
+  > And: server42IslRtt is enabled for both switches(props)
+  
+  > Then: ISL RTT stats are available for both forward and reverse direction
+  
+* ISL RTT stats are NOT available if featureToggle: #featureToggle and switchToggle: #switchToggle
+  
+  > Given: An active ISL with both switches having server42
+  
+  > When: server42IslRtt feature toggle is set #featureToggle
+  
+  > And: server42IslRtt is set #switchToggle on src and dst switches
+  
+  > Then: ISL RTT forward stats are NOT available for both forward and reverse directions
+  
+* ISL RTT stats are available if both endpoints are connected to the same server42 (same pop)
+  
+  > Given: An active ISL with both switches connected to the same server42 instance
+  
+  > When: server42IslRtt feature toggle is set to true
+  
+  > And: server42IslRtt is enabled on src and dst switches
+  
+  > Then: ISL RTT for both forward and reverse stats are available
+  
+  > And: ISL latency value is updated in db in both direction from s42
+  
+* ISL RTT stats are not available for a moved link and available for a new link
+  
+  > Given: An active a-switch ISL with both switches having server42
+  
+  > And: A non-connected a-switch link with server42
+  
+  > And: Replug one end of the connected link to the not connected one
+  
+  > When: server42IslRtt feature toggle is set to true
+  
+  > And: server42IslRtt is enabled on src and dst switches
+  
+  > Then: ISL RTT rules are not deleted on the src switch for the moved link
+  
+  > And: ISL RTT rules are not installed for the new link because it is the same as moved(portNumber)
+  
+  > And: ISL RTT rules are installed on the new dst switch for the new link
+  
+  > And: ISL RTT rules are not deleted on the origin dst switch for the moved link
+  
+  > And: Involved switches pass the switch validation
+  
+  > And: Expect ISL RTT for new ISL in forward/reverse directions
+  
+  > And: Expect no ISL RTT for MOVED ISL in forward/reverse directions
+  
+  > When: Replug the link back where it was
+  
+  > And: Remove the MOVED ISL
+  
+  > Then: Server42 ISL RTT rules are deleted on the dst switch of the moved link
+  
+  > And: All involved switches pass switch validation
+  
+* No ISL RTT stats in both directions in case link is UP in forward direction only
+  
+  > Given: An active a-switch ISL with both switches having server42 and with broken reverse direction
+  
+  > When: server42IslRtt feature toggle is set to true
+  
+  > And: server42IslRtt is enabled on src and dst switches
+  
+  > Then: No ISL RTT stats in both directions because reverse direction is broken
+  
+  > When: Restore link in reverse direction
+  
+  > Then: ISL RTT stats for ISL in forward/reverse directions are available
+  
+* SERVER_42_ISL_RTT rules are updated according to changes in swProps
+  
+  > When: server42IslRtt feature toggle is set to false
+  
+  > And: server42IslRtt is disabled on the switch
+  
+  > Then: No IslRtt rules on the switch
+  
+  > When: server42IslRtt feature toggle is set to true
+  
+  > Then: No IslRtt rules on the switch
+  
+  > When: server42IslRtt feature toggle is set to false
+  
+  > And: server42IslRtt is enabled on the switch
+  
+  > Then: No IslRtt rules on the switch
+  
+  > When: server42IslRtt feature toggle is set to true and enabled on the switch(previous step)
+  
+  > Then: IslRtt rules are installed on the switch
+  
+  > When: Update server42Port on the switch
+  
+  > Then: SERVER_42_ISL_RTT_OUTPUT_COOKIE and SERVER_42_ISL_RTT_INPUT rules updated according to the changes
+  
+  > And: SERVER_42_ISL_RTT_TURNING_COOKIE is not changed
+  
+  > When: server42IslRtt feature toggle is set to false
+  
+  > And: server42IslRtt is set to AUTO on the switch
+  
+  > Then: No IslRtt rules on the switch
+  
+  > When: server42IslRtt feature toggle is set true
+  
+  > Then: IslRtt rules are installed
+  
+  > When: Update server42Port on the switch(revert to origin)
+  
+  > Then: SERVER_42_ISL_RTT_OUTPUT_COOKIE and SERVER_42_ISL_RTT_INPUT rules updated according to the changes
+  
+  > And: SERVER_42_ISL_RTT_TURNING_COOKIE is not changed
+  
+* ISL Rtt stats are available in case link and switch are under maintenance
+  
+  > Given: An active ISL under maintenance with both switches having server42, dst switch is under maintenance
+  
+  > When: server42IslRtt feature toggle is turned on
+  
+  > And: Enable server42IslRtt on the src and dst switches
+  
+  > Then: Expect ISL RTT for ISL in forward/reverse directions
+  
+* ISL Rtt stats are available in case link is RTL and a switch is disconnected
+  
+  > Given: An active RTL ISL with both switches having server42
+  
+  > When: server42IslRtt feature toggle is turned on
+  
+  > And: server42IslRtt is enabled on src and dst switches
+  
+  > And: Deactivate the src switch
+  
+  > Then: ISL RTT stats are available in both directions because RTL link is UP
+  
+  > When: Connect back the src switch
+  
+  > Then: ISL Rtt rules still exist on the src switch
+  
+  > And: Switch is valid
+  
+  > And: ISL RTT stats in both directions are available
+  
+* System is able to detect and sync missing ISL Rtt rules
+  
+  > Given: An active ISL with both switches having server42
+  
+  > When: Delete ISL Rtt rules on the src switch
+  
+  > Then: Rules are really deleted
+  
+  > And: Switch validation shows deleted rules as missing
+  
+  > And: No ISL Rtt stats in forward/reverse directions
+  
+  > When: Sync the src switch
+  
+  > Then: Sync response contains ISL Rtt rules into the installed section
+  
+  > And: ISL Rtt rules are really installed
+  
+  > And: ISL Rtt stats are available in both directions
+  
+
+#### Server42FlowRtt
+Verify that statistic is collected from server42 Rtt
+
+* Create a #flowDescription flow with server42 Rtt feature and check datapoints in tsdb
+  
+  > Given: Two active switches, src has server42 connected
+  
+  > When: Set server42FlowRtt toggle to true
+  
+  > And: server42FlowRtt is enabled on src and dst switches
+  
+  > And: Create a flow
+  
+  > Then: Check if stats for forward are available
+  
+* Flow rtt stats are available in forward and reverse directions for new flows
+  
+  > Given: Two active switches with switch having server42
+  
+  > And: server42FlowRtt feature toggle is set to true
+  
+  > And: server42FlowRtt is enabled on src and dst switches
+  
+  > When: Create a flow for forward metric
+  
+  > And: Create a reversed flow for backward metric
+  
+  > Then: Server42 input/ingress rules are installed
+  
+  > And: Involved switches pass switch validation
+  
+  > And: Check if stats for forward and reverse flows are available
+  
+* Flow rtt stats are available if both endpoints are connected to the same server42, same pop
+  
+  > Given: Two active switches connected to the same server42 instance
+  
+  > And: server42FlowRtt feature enabled globally and on src/dst switch
+  
+  > When: Create a flow
+  
+  > Then: Involved switches pass switch validation
+  
+  > And: Stats for both directions are available
+  
+  > When: Disable flow rtt on dst switch
+  
+  > Then: Stats are available in forward direction
+  
+  > And: Stats are not available in reverse direction
+  
+* Able to synchronize a flow (install missing server42 rules)
+  
+  > Given: A switch pair connected to server42
+  
+  > And: A flow on the given switch pair
+  
+  > When: Delete ingress server42 rule related to the flow on the src switch
+  
+  > Then: System detects missing rule on the src switch
+  
+  > And: Flow is valid and UP
+  
+  > And: server42 stats for forward direction are not increased
+  
+  > And: server42 stats for reverse direction are increased
+  
+  > When: Synchronize the flow
+  
+  > Then: Missing ingress server42 rule is reinstalled on the src switch
+  
+  > Then: server42 stats for forward direction are available again
+  
+* Able to swapEndpoint for a flow with enabled server42 on it
+  
+  > Given: Two switch pairs with different src switches and the same dst switch
+  
+  > And: server42 is enabled on the src sw of the first switch pair
+  
+  > And: Two flows on the given switch pairs
+  
+  > When: Try to swap src endpoints for two flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Flows validation doesn't show any discrepancies
+  
+  > And: All switches are valid
+  
+  > And: server42 stats are available for the flow2 in the forward direction
+  
+  > And: server42 stats are not available any more for the flow1 in the forward direction
+  
+* Rtt statistic is available for a flow in case switch is not connected to server42
+  
+  > Given: Two active switches, only src has server42 connected
+  
+  > When: Set server42FlowRtt toggle to true
+  
+  > And: server42FlowRtt is enabled on src switch
+  
+  > And: Create a flow
+  
+  > Then: Stats from server42 only for forward direction are available
+  
+  > And: Stats from flow monitoring feature for reverse direction only are available
+  
+  > When: Disable server42FlowRtt on the src switch
+  
+  > Then: Stats from flow monitoring feature for forward direction are available
+  
+* Flow rtt stats are still available after updating a #data.flowDescription flow
+  
+  > Given: Two active switches, connected to the server42
+  
+  > And: server42FlowRtt toggle is set to true
+  
+  > And: server42FlowRtt is enabled on src and dst switches
+  
+  > And: A flow
+  
+  > When: Update the flow(vlan/innerVlan) via partialUpdate on the src/dst endpoint
+  
+  > Then: Check if stats for forward/reverse directions are available
+  
+  > And: Flow is valid
+  
+  > And: The src switch is valid
+  
+* Flow rtt stats are available after updating switch properties related to server42
+  
+  > Given: Two active switches, src has server42 connected with incorrect config in swProps
+  
+  > When: Update the server42 in switch properties on ths src switch(incorrect port)
+  
+  > Then: server42 rules on the switch are updated
+  
+  > And: The src switch is valid
+  
+  > When: Create a flow on the given switch pair
+  
+  > Then: Flow rtt stats are not available due to incorrect s42 port on the src switch
+  
+  > When: Set correct config for the server42 on the src switch
+  
+  > Then: server42 related rules are updated according to the new config
+  
+  > And: The src switch is valid
+  
+  > And: Flow rtt stats are available
+  
+* Rtt statistic is available for a flow on a LAG port
+  
+  > Given: Two active switches, both have server42 connected
+  
+  > And: server42FlowRtt toggle is set to true
+  
+  > And: server42FlowRtt is enabled on src/dst switches
+  
+  > When: Create a LAG port on the src switch
+  
+  > And: Create a flow
+  
+  > Then: Stats from server42 for forward/reverse directions are available
+  
+* Stats are available only if both global and switch toggles are 'on' on both endpoints
+  
+  > Given: Two active switches with having server42
+  
+  > And: server42FlowRtt toggle is turned off
+  
+  > And: server42FlowRtt is turned off on src and dst
+  
+  > And: Flow for forward metric is created
+  
+  > And: Reversed flow for backward metric is created
+  
+  > Expect: Involved switches pass switch validation
+  
+  > When: Wait for several seconds
+  
+  > Then: Expect no flow rtt stats for forward flow
+  
+  > And: Expect no flow rtt stats for reversed flow
+  
+  > When: Enable global rtt toggle
+  
+  > And: Wait for several seconds
+  
+  > Then: Expect no flow rtt stats for forward flow
+  
+  > And: Expect no flow rtt stats for reversed flow
+  
+  > When: Enable switch rtt toggle on src and dst
+  
+  > Then: Stats for forward and reverse flow are available
+  
+  > When: Disable switch rtt toggle on dst (still enabled on src)
+  
+  > Then: Stats for forward and reverse flow are available
+  
+  > When: Disable global toggle
+  
+  > And: Wait for several seconds
+  
+  > Then: Expect no flow rtt stats for forward flow
+  
+  > And: Expect no flow rtt stats for reversed flow
+
+#### Server42YFlowRtt
+
+* Create an Y-Flow (#description) with server42 Rtt feature and check datapoints in tsdb
+  
+  > Given: Three active switches with server42 connected
+  
+  > When: Set server42FlowRtt toggle to true
+  
+  > And: server42FlowRtt is enabled on all switches
+  
+  > And: Create a Y-Flow
+  
+  > Then: Check if stats for FORWARD and REVERSE directions are available for the first sub-flow
+  
+  > And: Check if stats for FORWARD and REVERSE directions are available for the second sub-flow
+  
+  > When: Delete Y-Flow
+  
+  > Then: All Server42 flow-related rules are deleted
+  
+* Y-Flow rtt stats are available if both endpoints are connected to the same server42(same pop)
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: server42FlowRtt feature enabled globally and on src/dst switch
+  
+  > When: Create a Y-Flow
+  
+  > Then: Involved switches pass switch validation
+  
+  > And: Stats for both directions are available for the first sub-flow
+  
+  > And: Stats for both directions are available for the second sub-flow
+  
+  > When: Disable flow rtt on shared switch
+  
+  > Then: Stats are available in REVERSE direction for both sub-flows
+  
+  > And: Stats are absent in FORWARD direction for both sub-flows
+  
+* Rtt statistic is available for a Y-Flow in case switch is not connected to server42
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: Switches triplet with ONLY shared switch that supports server42 feature
+  
+  > And: server42FlowRtt feature enabled globally and switch ON for appropriate switches(swT)
+  
+  > When: Create a Y-Flow
+  
+  > Then: Stats from server42 only for FORWARD direction are available for the first sub-flow
+  
+  > And: Stats from server42 only for FORWARD direction are available for the second sub-flow
+  
+  > And: Flow monitoring stats for REVERSE direction are available for the first sub-flow
+  
+  > And: Flow monitoring stats for REVERSE direction are available for the second sub-flow
+  
+  > When: Disable server42FlowRtt on the src switch
+  
+  > Then: Flow monitoring stats for FORWARD direction are available for both sub-flows
+  
+* Able to swapEndpoint for a Y-Flow with enabled server42 on it
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: Switches triplet doesn't contain WB164 switch
+  
+  > And: server42FlowRtt feature enabled globally and switch ON for appropriate switches(swT)
+  
+  > And: Create a Y-Flow
+  
+  > And: Stats are available for both FORWARD and REVERSE directions are available for the first sub-flow
+  
+  > And: Stats are available for both FORWARD and REVERSE directions are available for the second sub-flow
+  
+  > When: Try to swap src endpoints for two flows
+  
+  > Then: Endpoints are successfully swapped
+  
+  > And: Y-Flow validation passes
+  
+  > And: All switches are valid
+  
+  > And: Stats are available for both FORWARD and REVERSE directions are available for the first sub-flow
+  
+  > And: Stats are available for both FORWARD and REVERSE directions are available for the second sub-flow
+  
+  > When: Delete Y-Flow
+  
+  > Then: All Server42 flow-related rules are deleted
+  
+* Able to synchronize a Y-Flow (install missing server42 rules)
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: server42FlowRtt feature enabled globally and switch ON for appropriate switches(swT)
+  
+  > And: Create a Y-Flow
+  
+  > And: Stats for both directions are available for the first sub-flow
+  
+  > And: Stats for both directions are available for the second sub-flow
+  
+  > When: Delete ingress server42 rule related to the flow on the shared switches
+  
+  > Then: System detects missing rule on the shared switch
+  
+  > And: Y-Flow is valid and UP
+  
+  > Then: Stats are available in REVERSE direction for both sub-flows
+  
+  > And: Stats are absent in FORWARD direction for both sub-flows
+  
+  > When: Synchronize the Y-Flow
+  
+  > Then: Missing ingress server42 rule is reinstalled on the shared switch
+  
+  > Then: Server42 stats for FORWARD direction are available again
+  
+* Y-Flow rtt stats are still available after updating Y-Flow: #description
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: Switches triplet doesn't contain WB164 switch
+  
+  > And: server42FlowRtt feature enabled globally and switch ON for appropriate switches(swT)
+  
+  > And: Create a Y-Flow
+  
+  > When: Update the Y-Flow: #description
+  
+  > Then: Y-Flow is 'Up' after updating
+  
+  > And: Stats for both directions are available for the first sub-flow
+  
+  > And: Stats for both directions are available for the second sub-flow
+  
+  > And: Y-Flow is valid
+  
+  > And: Each switch from triplet is valid
+  
+* Y-Flow rtt stats are available only if both global and switch toggles are 'ON' on both endpoints
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: server42FlowRtt toggle is turned off
+  
+  > And: server42FlowRtt is turned off on all switches
+  
+  > When: Create a Y-Flow
+  
+  > Then: Involved switches pass switch validation
+  
+  > And: Expect no Y-Flow rtt stats for FORWARD and REVERSE directions
+  
+  > When: Enable global rtt toggle
+  
+  > Then: Expect no flow rtt stats for FORWARD and REVERSE direction for the first sub-flow
+  
+  > And: Expect no flow rtt stats for FORWARD and REVERSE direction for the second sub-flow
+  
+  > When: Enable switch rtt toggle on src and dst
+  
+  > Then: Stats for FORWARD and REVERSE directions are available for the first sub-flow
+  
+  > And: Stats for FORWARD and REVERSE directions are available for the second sub-flow
+  
+  > When: Disable switch rtt toggle on ep1 and ep2 ends
+  
+  > Then: Stats for FORWARD direction are available for both sub-flows
+  
+  > When: Disable global toggle
+  
+  > And: Wait for several seconds
+  
+  > Then: Expect no flow rtt stats for FORWARD and REVERSE direction for the first sub-flow
+  
+  > And: Expect no flow rtt stats for FORWARD and REVERSE direction for the second sub-flow
+  
+
+  
+#### Server42HaFlowRtt
+
+* Create an Ha-Flow (#description) with server42 Rtt feature and check datapoints in tsdb
+  
+  > Given: Three active switches with server42 connected
+  
+  > When: Set server42FlowRtt toggle to true
+  
+  > And: server42FlowRtt is enabled on all switches
+  
+  > And: Create Ha-Flow
+  
+  > Then: Check if stats for FORWARD and REVERSE directions are available for the first sub-Flow
+  
+  > And: Check if stats for FORWARD and REVERSE directions are available for the second sub-Flow
+  
+* Able to synchronize an Ha-Flow(shared path: #isHaFlowWithSharedPath) with the following installation of missing server42 rules
+  
+  > Given: Three active switches with server42 connected
+  
+  > And: Set server42FlowRtt toggle to true
+  
+  > And: server42FlowRtt is enabled on all switches
+  
+  > And: Create Ha-Flow
+  
+  > And: Verify server42 rtt stats are available for both sub-Flows in forward and reverse direction
+  
+  > When: Delete ingress server42 rule(s) related to the flow on the shared switch
+  
+  > Then: System detects missing rule on the shared switch
+  
+  > And: Ha-Flow is valid and UP
+  
+  > And: The server42 stats for both sub-Flows in forward direction are not increased
+  
+  > And: The server42 stats for both sub-Flows in reverse direction are increased
+  
+  > When: Synchronize the Ha-Flow
+  
+  > Then: Missing ingress server42 rules are reinstalled on the shared switch
+  
+  > Then: The server42 stats for both FORWARD and REVERSE directions are available for the first sub-flow
+  
+  > And: The server42 stats for both FORWARD and REVERSE directions are available for the second sub-flow
+ 
+***
+#### Network  
+*** 
+
+#### PathCheck
+
+* No path validation errors for valid path without limitations
+  
+  > Given: Path for non-neighbouring switches
+  
+  > When: Check the path without limitations
+  
+  > Then: Path check result doesn't have validation messages
+  
+* Path check errors returned for each segment and each type of problem
+  
+  > Given: Path of at least three switches
+  
+  > And: Source switch supports only Transit VLAN encapsulation
+  
+  > When: Check the path where one switch doesn't support flow encapsulation type and all links don't have enough BW
+  
+  > Then: Path check result has multiple lack of bandwidth errors and at least one encapsulation support one
+  
+* Latency check errors are returned for the whole existing flow
+  
+  > Given: Path of at least three switches
+  
+  > And: Flow with cost computation strategy on that path
+  
+  > When: Check the path (equal to the flow) if the computation strategy would be LATENCY and max_latency would be too low
+  
+  > Then: Path check result returns latency validation errors (1 per tier1 and tier 2, per forward and revers paths)
+  
+* Path intersection check errors are returned for each segment of existing flow
+  
+  > Given: Flow has been created successfully
+  
+  > And: Path with intersected segment(s) for verification has been collected
+  
+  > And: Involved ISls have been collected
+  
+  > When: Check if the potential path has intersections with existing one
+  
+  > Then: Path check reports expected amount of intersecting segments
+  
+* Path intersection check errors are returned for each segment of each flow in diverse group
+  
+  > Given: List of required neighbouring switches has been collected
+  
+  > And: Two flows in one diverse group have been created
+  
+  > And: Paths for both flows have been collected
+  
+  > When: Check potential path that has NO intersection with both flows from diverse group
+  
+  > Then: Path check reports has No validation error about intersection
+  
+  > When: Check potential path that has intersection ONLY with one flow from diverse group
+  
+  > Then: Path check reports has ONLY one intersecting segment
+  
+  > When: Check potential path that has intersection with both flows from diverse group
+  
+  > Then: Path check reports has intersecting segments with both flows from diverse group
+  
+#### PathComputation
+
+* Default path computation strategy is used when flow does not specify it
+  
+  > Given: Default path computation strategy is COST
+  
+  > And: Switch pair with two paths at least
+  
+  > And: Update paths so that one path has minimal total latency and the other has minimal total cost
+  
+  > When: Create flow without selecting path strategy
+  
+  > Then: Flow is created with 'Cost' strategy (current default)
+  
+  > And: Flow is actually built on the path with the least cost
+  
+  > When: Update default strategy to LATENCY
+  
+  > Then: Existing flow remains with COST strategy and on the same path
+  
+  > And: Manual reroute of the flow responds that flow is already on the best path
+  
+  > When: Create a new flow without specifying path computation strategy
+  
+  > Then: New flow is created with 'Latency' strategy (current default)
+  
+  > And: New flow actually uses path with the least latency (ignoring cost)
+  
+* Flow path computation strategy can be updated from LATENCY to COST
+  
+  > Given: Switch pair with two paths at least
+  
+  > And: Update paths so that one path has minimal total latency and the other has minimal total cost
+  
+  > When: Create flow using Latency strategy
+  
+  > Then: Flow is built on the least-latency path
+  
+  > When: Update flow path strategy to 'Cost'
+  
+  > Then: Flow path has changed to the least-cost path
+  
+* Target flow path computation strategy is not applied immediately in case flow was updated partially
+  
+  > Given: Switch pair with two paths at least
+  
+  > And: A flow with cost strategy
+  
+  > When: Update path computation strategy(cost -> latency) via partialUpdate
+  
+  > Then: Path computation strategy is not changed
+  
+  > And: Flow is valid
+  
+  > When: Sync the flow
+  
+  > Then: Path computation strategy is updated and targetPathComputationStrategy is deleted
+  
+* Target path computation strategy is applied after updating/rerouting a flow
+  
+  > Given: Switch pair with two paths at least
+  
+  > And: A flow with cost strategy
+  
+  > When: Update path computation strategy(cost -> latency) via partialUpdate
+  
+  > And: Reroute the flow
+  
+  > Then: Path computation strategy is updated and targetPathComputationStrategy is deleted
+  
+  > When: Update path computation strategy(latency -> cost) via partialUpdate
+  
+  > And: Update the flow
+  
+  > Then: Path computation strategy is updated and targetPathComputationStrategy is deleted
+  
+#### Paths
+
+* Get paths between not neighboring switches
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create a flow to reduce available bandwidth on some path between these two switches
+  
+  > When: Get paths between switches
+  
+  > Then: Paths will be sorted by bandwidth (descending order) and then by latency (ascending order)
+  
+  > Then: Maximum count of paths can be changed during PCE calculations
+  
+* Able to get paths between switches for the LATENCY strategy
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create a flow to reduce available bandwidth on some path between these two switches
+  
+  > When: Get paths between switches using the LATENCY strategy
+  
+  > Then: Paths will be sorted by latency (ascending order) and then by bandwidth (descending order)
+  
+* Unable to get paths for non-existing switch
+  
+  > When: Try to get paths between #problemDescription
+  
+  > Then: Get error because request is invalid
+  
+* Unable to get paths for one switch
+  
+  > When: Try to get paths between #problemDescription
+  
+  > Then: Get error because request is invalid
+  
+* Unable to get paths with max_latency strategy without max latency parameter
+  
+  > Given: Two active not neighboring switches
+  
+  > When: Try to get paths between switches with max_latency strategy but without max_latency parameter
+  
+  > Then: Human readable error is returned
+  
+* Unable to get a path for a 'vxlan' flowEncapsulationType when switches do not support it
+  
+  > Given: Two active not supported 'vxlan' flowEncapsulationType switches
+  
+  > When: Try to get a path for a 'vxlan' flowEncapsulationType between the given switches
+  
+  > Then: Human readable error is returned
+  
+* Protected path is #isIncludedString included into path list if #isIncludedString requested
+  
+  > Given: Two switches with potential protected path
+  
+  > When: Request available protected paths between two switches
+  
+  > Then: All paths #isIncludedString have protected ones and protected path differs from main path
+  
+* Protected path is null if it doesn't match criteria
+  
+  > Given: Two non-neighbouring switches with the one path shorter than others
+  
+  > When: Request available protected paths matching exactly one path
+  
+  > Then: 
+  
+***
+#### Statistics  
+***
+
+#### FlowStat
+Verify that statistic is collected for different type of flow
+
+* System is able to collect stats after intentional swapping flow path to protected
+  
+  > Given: Two active neighboring switches with two diverse paths at least
+  
+  > And: Flow with protected path
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: Stats collects stat for main path cookies
+  
+  > And: System collects stats for egress cookie of protected path with zero value
+  
+  > When: Swap main and protected path
+  
+  > And: Wait till stats from old main path are collected
+  
+  > And: Generate traffic on the flow
+  
+  > Then: System collects stats for previous egress cookie of protected path with non zero value
+  
+* System collects stats when a protected flow was intentionally rerouted
+  
+  > Given: Two active not neighboring switches with three diverse paths at least
+  
+  > And: A flow with protected path
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: Stats is not empty for main path cookies
+  
+  > And: Stats is empty for protected path egress cookie
+  
+  > When: Make the current and protected path less preferable than alternatives
+  
+  > And: Init intentional reroute
+  
+  > And: Generate traffic on the flow
+  
+  > Then: Stats is not empty for new main path cookies
+  
+  > And: Stats is empty for a new protected path egress cookie
+  
+* System collects stats when a protected flow was automatically rerouted
+  
+  > Given: Two active not neighboring switches with three not overlapping paths at least
+  
+  > And: A flow with protected path
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: System collects stats for main path cookies
+  
+  > And: System collects stats for egress cookie of protected path with zero value
+  
+  > When: Break ISL on the main path (bring port down) to init auto swap
+  
+  > And: Generate traffic on the flow
+  
+  > Then: System collects stats for previous egress cookie of protected path with non zero value
+  
+  > And: System doesn't collect stats for previous main path cookies due to main path is broken
+  
+* System collects stat when protected flow is DEGRADED
+  
+  > Given: Two active not neighboring switches with two not overlapping paths at least
+  
+  > And: A flow with protected path
+  
+  > And: All alternative paths are unavailable (bring ports down on the source switch)
+  
+  > When: Break ISL on a protected path (bring port down) for changing the flow state to DEGRADED
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: System collects stats for main path cookies
+  
+* System collects stats when flow is pinned and unmetered
+  
+  > Given: Two active not neighboring switches
+  
+  > And: An unmetered flow
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: System collects stats for egress/ingress cookies
+  
+* System is able to collect stats after partial updating(port) on a flow endpoint
+  
+  > Given: Two active neighboring switches connected to the traffgens
+  
+  > And: A flow with updated port on src endpoint via partial update
+  
+  > When: Generate traffic on the flow
+  
+  > Then: System collects stats for ingress/egress cookies
+  
+* System is able to collect stats after partial updating(vlan) on a flow endpoint
+  
+  > Given: Two active neighboring switches connected to the traffgens
+  
+  > And: A flow with updated vlan on src endpoint via partial update
+  
+  > When: Generate traffic on the flow
+  
+  > Then: System collects stats for ingress/egress cookies
+  
+* System is able to collect stats after partial updating(inner vlan) on a flow endpoint
+  
+  > Given: Two active neighboring switches connected to the traffgens
+  
+  > And: A flow with updated inner vlan on src endpoint via partial update
+  
+  > When: Generate traffic on the flow
+  
+  > Then: System collects stats for ingress/egress cookies
+  
+#### YFlowStat
+Verify that statistic is collected for different type of Y-flow
+
+* System is able to collect #stat meter stats and they grow monotonically
+  
+  > When: Stats were collected
+  
+  > Then: #stat stats is available
+  
+* System is able to collect subflow #stat-#direction stats and they grow monotonically
+  
+  > When: Stats were collected
+  
+  > Then: #stat stats is available
+  
+#### HaFlowStat
+Verify that statistic is collected for different type of HA-Flow
+
+* System is able to collect #stat meter stats
+  
+  > Expect: #stat stats is available
+  
+* System is able to collect #stat stats and they grow monotonically
+  
+  > Expect: #stat stats is available
+  
+* System is able to collect latency stats for #description in #direction direction
+  
+  > Expect: The appropriate statistics data is available
+
+#### MflStat
+Now we have two FL instances: Management and Statistics.
+- FL Stats: collect statistics only from the switches.
+- FL Management: do the other work and can collect statistics as well when a switch doesn't connect to FL Stats.
+
+* System is able to collect stats from the statistic and management controllers
+  
+  > Given: A flow
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: Stat in TSDB is created
+  
+  > When: Leave src switch only with management controller and disconnect from stats
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected because management controller is set
+  
+  > When: Leave src switch only with stats controller and disconnect from management
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected because statistic controller is set
+  
+  > When: Disconnect the src switch from both management and statistic controllers
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should not be collected because it is disconnected from controllers
+  
+  > When: Restore default controllers on the src switches
+  
+  > Then: Old statistic should be collected
+  
+* System is able to collect stats from the statistic and management controllers (v2)
+  
+  > Given: A flow
+  
+  > When: Generate traffic on the given flow
+  
+  > Then: Stat in TSDB is created
+  
+  > When: Src switch is only left with management controller (no stats controller)
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected because management controller is still set
+  
+  > When: Set only statistic controller on the src switch and disconnect from management
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected because statistic controller is set
+  
+  > When: Disconnect the src switch from both management and statistic controllers
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should not be collected because it is disconnected from controllers
+  
+  > When: Restore default controllers on the src switch
+  
+  > Then: Old statistic should be collected
+  
+* System is able to collect stats if at least 1 stats or management controller is available
+  
+  > Given: A flow, src switch is connected to 2 RW and 2 RO floodlights
+  
+  > When: Src switch is only left with 1 management controller (no stats controllers)
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected (first RW switch available)
+  
+  > When: Src switch is only left with the other management controller (no stats controllers)
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected (second RW switch available)
+  
+  > When: Set only 1 statistic controller on the src switch and disconnect from management
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected (first RO switch available)
+  
+  > When: Set only other statistic controller on the src switch and disconnect from management
+  
+  > And: Generate traffic on the given flow
+  
+  > Then: Stat on the src switch should be collected (second RO switch available)
+  
+#### SimulateStats
+In this spec we'll try to simulate certain stats entries by pushing them directly to Kafka and then checking that
+they are correctly processed and saved to tsdb.
+
+* Flow stats #metric with big values are properly being saved to stats db (noviflow boundaries)
+  
+  > Expect: Corresponding entries appear in tsdb
+  
+#### Tsdb
+Verify that basic stats logging happens.
+
+* Basic stats are being logged for TX/RX metric:#metric
+  
+  > Expect: At least 1 result in the past 15 minutes
+  
+* Basic stats are being logged for verification broadcast rule metric:#metric
+  
+  > Expect: At least 1 result in the past 15 minutes
+  
+* Basic stats are being logged for metric:#metric (10min interval)
+  
+  > Expect: At least 1 result in the past 15 minutes
+  
+* GRPC stats are being logged for metric:#metric, sw: #sw.hwSwString()
+  
+  > Expect: At least 1 result in the past 15 minutes
+  
+***
+#### Toggles  
+***
+
+#### FeatureToggles
+Feature Toggles is a special lever that allows to turn on/off certain Kilda features. For example, we can disable
+creation of new flows via Northbound API. This spec verifies that Feature Toggle restrictions are applied correctly.
+
+* System forbids creating new flows when 'create_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set create_flow toggle to false
+  
+  > And: Try to create a new flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Update of previously existing flow is still possible
+  
+  > And: Delete of previously existing flow is still possible
+  
+* System forbids updating flows when 'update_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set update_flow toggle to false
+  
+  > And: Try to update the flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Creating new flow is still possible
+  
+* System forbids deleting flows when 'delete_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set delete_flow toggle to false
+  
+  > And: Try to delete the flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Creating new flow is still possible
+  
+  > And: Updating of flow is still possible
+  
+  > When: Set delete_flow toggle back to true
+  
+  > Then: Able to delete flows
+  
+#### FeatureTogglesV2
+Feature Toggles is a special lever that allows to turn on/off certain Kilda features. For example, we can disable
+creation of new flows via Northbound API. This spec verifies that Feature Toggle restrictions are applied correctly.
+
+* System forbids creating new flows when 'create_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set create_flow toggle to false
+  
+  > And: Try to create a new flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Update of previously existing flow is still possible
+  
+  > And: Delete of previously existing flow is still possible
+  
+* System forbids updating flows when 'update_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set update_flow toggle to false
+  
+  > And: Try to update the flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Creating new flow is still possible
+  
+* System forbids deleting flows when 'delete_flow' toggle is set to false
+  
+  > Given: Existing flow
+  
+  > When: Set delete_flow toggle to false
+  
+  > And: Try to delete the flow
+  
+  > Then: Error response is returned, explaining that feature toggle doesn't allow such operation
+  
+  > And: Creating new flow is still possible
+  
+  > And: Updating of flow is still possible
+  
+  > When: Set delete_flow toggle back to true
+  
+  > Then: Able to delete flows
+  
+* Flow encapsulation type is changed while auto rerouting according to 'flows_reroute_using_default_encap_type' feature toggle
+  
+  > Given: A switch pair which supports 'transit_vlan' and 'vxlan' encapsulation types
+  
+  > And: The 'flows_reroute_using_default_encap_type' feature is enabled
+  
+  > And: A flow with default encapsulation
+  
+  > When: Update default flow encapsulation type in kilda configuration
+  
+  > And: Init a flow reroute by breaking current path
+  
+  > Then: Flow is rerouted
+  
+  > And: Encapsulation type is changed according to kilda configuration
+  
+  > When: Update default flow encapsulation type in kilda configuration
+  
+  > And: Disable the 'flows_reroute_using_default_encap_type' feature toggle
+  
+  > And: Restore previous path
+  
+  > And: Init a flow reroute by breaking a new current path
+  
+  > Then: Flow is rerouted
+  
+  > And: Encapsulation type is not changed according to kilda configuration
+  
+* Flow encapsulation type is not changed while syncing/auto rerouting/updating according to 'flows_reroute_using_default_encap_type' if switch doesn't support new type of encapsulation
+  
+  > Given: A switch pair which supports 'transit_vlan' and 'vxlan' encapsulation types
+  
+  > And: The 'vxlan' encapsulation type is disabled in swProps on the src switch
+  
+  > And: The 'flows_reroute_using_default_encap_type' feature is enabled
+  
+  > And: A flow with transit_vlan encapsulation
+  
+  > When: Set vxlan as default flow encapsulation type in kilda configuration if it is not set
+  
+  > And: Init a flow reroute by breaking current path
+  
+  > Then: Flow is not rerouted
+  
+  > And: Encapsulation type is NOT changed according to kilda configuration
+  
+  > And: Flow is in DOWN state
+  
+  > When: Update the flow
+  
+  > Then: Encapsulation type is NOT changed according to kilda configuration
+  
+  > And: Flow is rerouted and in UP state
+  
+  > When: Synchronize the flow
+  
+  > Then: Encapsulation type is NOT changed according to kilda configuration
+  
+  > And: Flow is still in UP state
+  
+  > Cleanup: 
+  
+* System doesn't reroute flow when flows_reroute_on_isl_discovery: false
+  
+  > Given: A flow with alternative paths
+  
+  > And: Set flowsRerouteOnIslDiscovery=false
+  
+  > When: Break the flow path(bring port down on the src switch)
+  
+  > Then: The flow becomes 'Down'
+  
+  > When: Restore all possible flow paths
+  
+  > Then: The flow is still in 'Down' status, because flows_reroute_on_isl_discovery: false
+  
+  > And: Flow is not rerouted
+  
+***
+#### GRPC  
+***
+
+#### GrpcCommon
+
+* Able to get switch status on the #sw.hardware-#sw.software switch
+  
+  > When: Get switch status
+  
+  > Then: Response is not null and needed fields are returned
+  
+* Able to get switch packet in out stats on the #sw.hardware-#sw.software (#sw.description) switch
+  
+  > When: Get switch packet in out stats
+  
+  > Then: Response is not null and needed fields are returned
+  
+* Not able to get switch status from a non-existent switch address
+  
+  > When: Get switch status
+  
+  > Then: Human readable error is returned
+  
+#### License
+NoviWare software license file is used to activate the basic and licensed features.
+If you want to test full functionality then you have to perform the following manual tests:
+    - set license by 'file name'. File name is a file with license on switch.
+    - set license by 'license data'
+
+* Not able to set incorrect license on #sw.hardware-#sw.software
+  
+  > When: Try to set incorrect license key
+  
+  > Then: An error is received (400 code)
+  
+#### LogicalPort
+This test suite checks the CRUD actions on a logical port.
+Logical ports are defined by associating a single physical port to them to define
+Bidirectional Forwarding Detection(BFD) ports or
+by associating a list of physical ports to them to create Link Aggregation Groups (LAG) or
+a list of BFD ports to them to create a LAG for fast-failover for BFD sessions.
+
+NOTE: The GRPC implementation supports the LAG type only and it is set by default.
+
+* Able to create/read/delete logicalport on the #sw.hardware-#sw.software switch
+  
+  > When: Create logical port
+  
+  > Then: Able to get the created logical port
+  
+  > And: The created port is exist in a list of all logical port
+  
+  > When: Try to delete the created logical port
+  
+  > Then: Logical port is deleted
+  
+  > When: Try to get the deleted logical port
+  
+  > Then: Human readable error is returned
+  
+* Not able to create logical port with incorrect port number(lPort/sPort): #data.logicalPortNumber/#data.portNumber on the #sw.hardware-#sw.software switch
+  
+  > When: Try to create logical port: #logicalPortNumber/#portNumber
+  
+  > Then: Human readable error is returned.
+  
+* Not able to delete non-existent logical port number on the #sw.hardware-#sw.software switch
+  
+  > When: Try to delete incorrect logicalPortNumber
+  
+  > Then: Human readable error is returned.
+  
+#### Log
+This test suite checks that we are able to enable/disable:
+ - log messages;
+ - OF log messages.
+ And checks that we are able to do the CRUD actions with the remote log server configuration.
+
+* Able to enable 'log messages' on the #sw.hardware-#sw.software switch
+  
+  > When: Try to turn on 'log messages'
+  
+  > Then: The 'log messages' is turned on
+  
+  > When: Try to turn off 'log messages'
+  
+  > Then: The 'log messages' is turned off
+  
+* Able to enable 'OF log messages' on #sw.hardware-#sw.software
+  
+  > When: Try to turn on 'OF log messages'
+  
+  > Then: The 'OF log messages' is turned on
+  
+  > When: Try to turn off 'OF log messages'
+  
+  > Then: The 'OF log messages' is turned off
+  
+* Able to manipulate(CRUD) with a remote log server on #sw.hardware-#sw.software
+  
+  > When: Remove current remote log server configuration
+  
+  > Then: Current remote log server configuration is deleted
+  
+  > When: Try to set custom remote log server
+  
+  > Then: New custom remote log server configuration is set
+  
+* Not able to set incorrect remote log server configuration(ip/port): #data.remoteIp/#data.remotePort on #sw.hardware-#sw.software
+  
+  > When: Try to set incorrect configuration
+  
+  > Then: Human readable error is returned
+  
+***
+#### Logging  
+***
+
+#### CheckLogging
+This specification ensures that all logging facilities are up and running after Kilda deployment
+
+* Check Floodlight logging
+  
+  > When: Retrieve Floodlight logs for last 5 minutes
+  
+  > Then: There should be discovery messages
+  
+* Check Northbound logging
+  
+  > When: A non-existent switch is requested
+  
+  > Then: An error is received (404 code)
+  
+  > And: Northbound should log these actions within 30 seconds
+  
+* Check Storm logging
+  
+  > When: A non-existent flow is requested
+  
+  > Then: An error is received (404 code)
+  
+  > And: Storm should log these actions within 30 seconds
+ 
+***
+#### Configuration 
+***
+#### Configuration
+Kilda configuration is a special lever that allows to change default flow encapsulation type while creating.
+This spec assumes that 'transit_vlan' is always default type
+
+* System takes into account default flow encapsulation type while creating a flow
+  
+  > When: Create a flow without encapsulation type
+  
+  > Then: Flow is created with current default encapsulation type(transit_vlan)
+  
+  > When: Update default flow encapsulation type
+  
+  > Then: Correct response is returned
+  
+  > And: Kilda configuration is really updated
+  
+  > When: Create a flow without encapsulation type
+  
+  > Then: Flow is created with new default encapsulation type(vxlan)
+  
+* System doesn't allow to update kilda configuration with wrong flow encapsulation type
+  
+  > When: Try to set wrong flow encapsulation type
+  
+  > Then: Human readable error is returned
+
+ 
+***
+#### Resilience 
+***
+
+#### Chaos
+Test system behavior under different factors and events that randomly appear across the topology
+
+* Nothing breaks when multiple flows get rerouted due to randomly failing ISLs
+  
+  > Given: Create multiple random flows
+  
+  > When: Random ISLs 'blink' for some time
+  
+  > Then: All flows remain up and valid
+  
+  > And: All switches are valid
+  
+#### Contention
+This spec is aimed to test different race conditions and system behavior in a concurrent
+ environment (using v2 APIs)
+
+* Parallel flow creation requests with the same name creates only 1 flow
+  
+  > When: Create the same flow in parallel multiple times
+  
+  > Then: One flow is created
+  
+  > And: Other requests have received a decline
+  
+* Parallel flow crud requests properly allocate/deallocate bandwidth resources
+  
+  > When: Create multiple flows on the same ISLs concurrently
+  
+  > Then: Available bandwidth on related isls is reduced based on bandwidth of created flows
+  
+  > When: Simultaneously remove all the flows
+  
+  > Then: Available bandwidth on all related isls is reverted back to normal
+  
+* Reroute can be simultaneously performed with sync rules requests, removeExcess=#removeExcess
+  
+  > Given: A flow with reroute potential
+  
+  > When: Flow reroute is simultaneously requested together with sync rules requests for all related switches
+  
+  > Then: Flow is Up and path has changed
+  
+  > And: Related switches have no rule discrepancies
+  
+  > And: Flow is healthy
+  
+#### FloodlightKafkaConnection
+
+* System properly handles ISL statuses during connection problems between Floodlights and Kafka
+  
+  > Given: All switches that have multiple management floodlights now remain with only 1
+  
+  > And: Pick a region to break, find which isls are between regions
+  
+  > When: Region 1 controller loses connection to Kafka
+  
+  > Then: Non-rtl links between failed region and alive regions fail due to discovery timeout
+  
+  > And: Right before controller alive timeout: switches are still active
+  
+  > And: links inside regions are discovered
+  
+  > And: rtl links between regions are discovered
+  
+  > And: After controller alive timeout switches in broken region become inactive but links are still discovered
+  
+  > When: System remains in this state for discovery timeout for ISLs
+  
+  > Then: All links except for non-rtl transit ones are still discovered
+  
+  > When: Controller restores connection to Kafka
+  
+  > Then: All links are discovered and switches become active
+  
+  > And: System is able to successfully create a valid flow between regions
+  
+  > Cleanup: 
+  
+* System can detect switch port changes if they happen while Floodlight was disconnected after it reconnects
+  
+  > When: Controllers lose connection to kafka
+  
+  > And: Switch port for certain ISL goes down
+  
+  > And: Controllers restore connection to kafka
+  
+  > Then: System detects that certain port has been brought down and fails the related link
+  
+  > Cleanup: 
+  
+* System can detect switch state changes if they happen while Floodlight was disconnected after it reconnects
+  
+  > When: Controllers lose connection to kafka
+  
+  > And: Switch loses connection to mgmt controllers
+  
+  > And: Controllers restore connection to kafka
+  
+  > Then: System detects that disconnected switch is no longer active
+  
+  > When: Reconnect the switch back
+  
+  > Then: Switch is Active again
+  
+  > Cleanup: 
+  
+#### Retries
+
+* System retries the reroute (global retry) if it fails to install rules on one of the current target path's switches
+  
+  > Given: Switch pair with at least 3 available paths, one path should have a transit switch that we will break and at least 1 path must remain safe
+  
+  > And: A flow using given switch pair
+  
+  > And: Switch on the preferred failover path will suddenly be unavailable for rules installation when the reroute starts
+  
+  > When: Main path of the flow breaks initiating a reroute
+  
+  > Then: System fails to install rules on desired path and tries to retry reroute and find new path (global retry)
+  
+  > When: Switch is marked as offline
+  
+  > Then: System finds another working path and successfully reroutes the flow (one of the retries succeeds)
+  
+  > And: All related switches have no rule anomalies
+  
+* System tries to retry rule installation during #data.description if previous one is failed
+  
+  > Given: Two active neighboring switches with two diverse paths at least
+  
+  > And: All alternative paths unavailable (bring ports down)
+  
+  > And: A protected flow
+  
+  > When: Disconnect dst switch on protected path
+  
+  > And: Mark the transit switch as ACTIVE in db
+  
+  > And: Init flow #data.description
+  
+  > Then: System retried to #data.description
+  
+  > Then: Flow is DOWN
+  
+  > And: Flow is not rerouted
+  
+  > And: All involved switches pass switch validation(except dst switch)
+  
+  > When: Connect dst switch back to the controller
+  
+  > Then: Flow is UP
+  
+  > And: Flow is valid and pingable
+  
+  > Cleanup: 
+  
+* Flow is successfully deleted from the system even if some rule delete commands fail (no rollback for delete)
+  
+  > Given: A flow
+  
+  > When: Send delete request for the flow
+  
+  > And: One of the related switches does not respond
+  
+  > Then: Flow history shows failed delete rule retry attempts but flow deletion is successful at the end
+  
+* System retries the intentional rerouteV1 if it fails to install rules on a switch
+  
+  > Given: Two active neighboring switches with two diverse paths at least(main and backup paths)
+  
+  > And: All alternative paths unavailable (bring ports down)
+  
+  > And: A flow on the main path
+  
+  > When: Make backupPath more preferable than mainPath
+  
+  > And: Disconnect the dst switch
+  
+  > And: Mark the dst switch as ACTIVE in db
+  
+  > And: Init intentional flow reroute(APIv1)
+  
+  > Then: System retries to install/delete rules on the dst switch
+  
+  > Then: Flow is not rerouted
+  
+  > And: All involved switches pass switch validation(except dst switch)
+  
+  > When: Connect dst switch back to the controller
+  
+  > Then: Flow is UP
+  
+  > And: Flow is valid and pingable
+  
+  > Cleanup: 
+#### RetriesIsolated
+
+* System does not retry after global timeout for reroute operation
+  
+  > Given: A flow with ability to reroute
+  
+  > When: Break current path to trigger a reroute
+  
+  > And: Connection to src switch is slow in order to simulate a global timeout on reroute operation
+  
+  > Then: After global timeout expect flow reroute to fail and flow to become DOWN
+  
+  > And: Flow remains down and no new history events appear for the next 5 seconds (no retry happens)
+  
+  > And: The last reroute event was caused by delay on src for the alternative path
+  
+  > And: Src/dst switches are valid
+  
+  > Cleanup: ----
+  
+#### StormHeavyLoad
+
+* Storm does not fail under heavy load of topo.disco topic
+  
+  > When: Produce massive amount of messages into topo.disco topic
+  
+  > Then: Still able to create and delete flows while Storm is swallowing the messages
+  
+  > And: Topology is unchanged at the end
+  
+  > Cleanup: 
+  
+#### StormLcm
+Storm Lifecycle Management: verifies system behavior after restart of WFM. This is required to simulate prod 
+deployments, which are done on the live environment. Before restart the system will have some data (created flows etc.),
+verify their consistency after restart.
+
+* System survives Storm topologies restart
+  
+  > Given: Non-empty system with some flows created
+  
+  > And: All created flows are valid
+  
+  > And: Database dump
+  
+  > When: Storm topologies are restarted
+  
+  > Then: Database nodes and relations are unchanged
+  
+  > And: Topology is recovered after storm topology restarting
+  
+  > And: Flows remain valid in terms of installed rules and meters
+  
+  > And: Flow can be updated
+  
+* System's able to fail an ISL if switches on both ends go offline during restart of network topology
+  
+  > Given: Actual network topology
+  
+  > When: Kill network topology
+  
+  > And: Disconnect switches on both ends of ISL
+  
+  > And: Deploy network topology back
+  
+  > Then: Switches are recognized as being deactivated
+  
+  > And: ISL between the switches gets failed after discovery timeout
+  
+  > Cleanup: 
+  
 
