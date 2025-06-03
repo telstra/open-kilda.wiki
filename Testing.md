@@ -1183,6 +1183,159 @@ Verifies feature to retrieve list of flows passing the switch grouped by port nu
   
 #### Switches
 
+* System is able to return a list of all switches
+  
+  > Expect: System can return list of all switches
+  
+* System is able to return a certain switch info by its id
+  
+  > When: Request info about certain switch from Northbound
+  
+  > Then: Switch information is returned
+  
+* Informative error is returned when requesting switch info with non-existing id
+  
+  > When: Request info about non-existing switch from Northbound
+  
+  > Then: Not Found error is returned
+  
+* Systems allows to get a flow that goes through a switch
+  
+  > Given: Two active not neighboring switches with two diverse paths at least
+  
+  > And: A protected flow
+  
+  > And: A single switch flow
+  
+  > When: Get all flows going through the involved switches
+  
+  > Then: The created flows are in the response list from the src switch
+  
+  > And: Only the protectedFlow is in the response list from the involved switch(except the src switch)
+  
+  > When: Get all flows going through the src switch based on the port of the main path
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: Get all flows going through the src switch based on the port of the protected path
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: Get all flows going through the src switch based on the dstPort of the single switch flow
+  
+  > Then: Only the single switch flow is in the response list
+  
+  > When: Get all flows going through the dst switch based on the dstPort of the protected flow
+  
+  > Then: Only the protected flow is in the response list
+  
+  > When: Create default flow on the same switches
+  
+  > And: Get all flows going through the src switch
+  
+  > Then: The created flows are in the response list
+  
+  > When: Bring down all ports on src switch to make flow DOWN
+  
+  > And: Get all flows going through the src switch
+  
+  > Then: The created flows are in the response list
+  
+* Informative error is returned when requesting all flows going through non-existing switch
+  
+  > When: Get all flows going through non-existing switch
+  
+  > Then: Human readable error is returned
+  
+* Systems allows to get all flows that goes through a DEACTIVATED switch
+  
+  > Given: Two active not neighboring switches
+  
+  > And: A simple flow
+  
+  > And: A single switch flow
+  
+  > When: Deactivate the src switch
+  
+  > And: Get all flows going through the deactivated src switch
+  
+  > Then: The created flows are in the response list from the deactivated src switch
+  
+* System returns human readable error when requesting switch ports from non-existing switch
+  
+  > When: Request all ports info from non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when requesting switch rules from non-existing switch
+  
+  > When: Request all rules from non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when installing switch rules on non-existing switch
+  
+  > When: Install switch rules on non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when deleting switch rules on non-existing switch
+  
+  > When: Delete switch rules on non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when setting under maintenance non-existing switch
+  
+  > When: set under maintenance non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when requesting all meters from non-existing switch
+  
+  > When: Request all meters from non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when deleting meter on non-existing switch
+  
+  > When: Delete meter on non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when configuring port on non-existing switch
+  
+  > When: Configure port on non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* System returns human readable error when #data.descr non-existing switch
+  
+  > When: Make action from description on non-existing switch
+  
+  > Then: Not Found error is returned
+  
+* Able to partially update switch a 'location.#data.field' field
+  
+  > Given: A switch
+  
+  > When: Request a switch partial update for a #data.field field
+  
+  > Then: Update response reflects the changes
+  
+  > And: Changes actually took place
+  
+* Able to partially update switch a 'pop' field
+  
+  > Given: A switch
+  
+  > When: Request a switch partial update for a 'pop' field
+  
+  > Then: Update response reflects the changes
+  
+  > And: Changes actually took place
+  
+
 #### SwitchFailures
 This spec verifies different situations when Kilda switches suddenly disconnect from the controller.
 Note: For now it is only runnable on virtual env due to no ability to disconnect hardware switches
@@ -1343,6 +1496,82 @@ Verify that Kilda allows to properly control port state on switches (bring ports
   > Then: Port is really UP
   
 #### SwitchSync
+
+* Able to synchronize switch without any rule and meter discrepancies (removeExcess=#removeExcess)
+  
+  > Given: An active switch
+  
+  > When: Synchronize the switch that doesn't have any rule and meter discrepancies
+  
+  > Then: Operation is successful
+  
+* Able to synchronize switch (install missing rules and meters)
+  
+  > Given: Two active not neighboring switches
+  
+  > And: Create an intermediate-switch flow
+  
+  > And: Drop all rules an meters from related switches (both default and non-default)
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System detects missing rules and meters (both default and flow-related), then installs them
+  
+  > And: Switch validation doesn't complain about any missing rules and meters
+  
+* Able to synchronize #switchKind switch (delete excess rules and meters)
+  
+  > Given: Flow with intermediate switches
+  
+  > And: Force install excess rules and meters on switch
+  
+  > When: Try to synchronize the switch
+  
+  > Then: System detects excess rules and meters
+  
+  > And: Switch validation doesn't complain about excess rules and meters
+  
+* Able to synchronize switch with 'vxlan' rule(install missing rules and meters)
+  
+  > Given: Two active not neighboring switches which support VXLAN encapsulation
+  
+  > And: Create a flow with vxlan encapsulation
+  
+  > And: Reproduce situation when switches have missing rules and meters
+  
+  > When: Try to synchronize all switches
+  
+  > Then: System detects missing rules and meters, then installs them
+  
+  > And: Switch validation doesn't complain about missing rules and meters
+  
+  > And: Rules are synced correctly
+  
+* Able to synchronize misconfigured default meter
+  
+  > Given: An active switch with valid default rules and one misconfigured default meter
+  
+  > When: Synchronize switch
+  
+  > Then: The misconfigured meter is fixed and moved to the 'proper' section
+  
+* Able to synchronize misconfigured flow meter
+  
+  > Given: An active switch with flow on it
+  
+  > When: Update flow's meter
+  
+  > Then: Flow is not valid
+  
+  > And: Validate switch endpoint shows the updated meter as misconfigured
+  
+  > When: Synchronize switch
+  
+  > Then: The misconfigured meter was fixed and moved to the 'proper' section
+  
+  > And: Flow is valid
+  
+
 
 #### SwitchValidationSingleSwFlow
 This test suite checks the switch validate feature on a single flow switch.
